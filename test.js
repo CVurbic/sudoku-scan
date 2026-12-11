@@ -129,7 +129,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await page.click('#themeBar');
   assert.deepStrictEqual(await theme(), ['light', 'light', 'rgb(244, 243, 241)', 'Tema: Svijetla'], 'theme: Svijetla over the phone');
   await page.click('#themeBar'); await page.click('#themeBar');   // back to Auto for the rest
-  await page.emulateMediaFeatures([]);
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);   // no ripple before the cards: the tests read them at once (the ripple has its own test below)
   console.log('theme: Auto → Svijetla → Tamna, kept, wins over the phone');
 
   // 0b. Share: ⋯ → Podijeli gives a link (?s=) to this very sudoku; opened elsewhere (no history) it is a
@@ -294,6 +294,23 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   assert.ok(won[0] && /^Vrijeme: \d+:\d\d$/.test(won[1]) && !won[2] && won[3] && won[4] && won[5] && !won[6] && /^\D+\d+×/.test(won[7]), 'game won: ' + JSON.stringify(won));
   await page.click('#solvedNext');
   await page.waitForFunction(k => task?.random && task.solution.join('') !== k && !task.elapsed, {}, solution);
+  // The ripple: a finished row flashes out from the cell just filled; a solved board ripples across, then the card.
+  await page.emulateMediaFeatures([]);
+  const rip = await page.evaluate(async () => {
+    const free = task.givens.map((g, i) => g ? -1 : i).filter(i => i >= 0), r0 = free.find(i => i < 9);
+    for (let j = 0; j < 9; j++) if (j !== r0) inputs[j].value = task.solution[j];
+    sel = r0; setCell(task.solution[r0]);
+    const row = inputs[0].getAnimations().length > 0 && inputs[40].getAnimations().length === 0;
+    const last = free.at(-1);
+    inputs.forEach((x, i) => { if (i !== last) x.value = task.solution[i]; });
+    sel = last; setCell(task.solution[last]);
+    return [row, solved.open, inputs[40].getAnimations().length > 0];
+  });
+  assert.deepStrictEqual(rip, [true, false, true], 'ripple: a row, then the whole board; the card waits');
+  await page.waitForFunction(() => solved.open, { timeout: 3000 });
+  await page.evaluate(() => solved.close());
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+  console.log('ripple: row, board, card after it');
   console.log('game: tip, help, notes, undo, light, reload, menu (Nastavi, Nedavno ≤ 2, clock paused), stuck bubble once, techniques on the card, next one');
   await page.click('#backBtn');
 
@@ -393,6 +410,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   });
   assert.deepStrictEqual(allDone.slice(0, 3), [true, '', 'Podijeli'], 'all three done: Podijeli first');
   assert.ok(/^Lagano .+,Srednje 1:01 \(\d+\. od \d+\),Teško 2:05$/.test(allDone[3].join()) && allDone[4], 'all three done: ' + allDone[3].join(' | '));
+  await page.emulateMediaFeatures([]);   // the climb is an animation: motion on again for it
   // The climb with someone to pass (Teško: 3 faster, 2 slower): under way, a tap on the line lands it at once.
   const climb = await page.evaluate(async () => {
     const wait = f => new Promise(r => { const t = () => f() ? r() : setTimeout(t, 20); t(); });
@@ -422,6 +440,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
     return out;
   });
   assert.deepStrictEqual(podium, [['2.', 'p2', '2. od 6 danas', 'Q2 ispada s postolja', 3, '0'], ['1.', 'p1', '1. od 6 danas', 'Q0 pada s trona', 3, '1']], 'climb: the podium');
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
   await page.click('#solvedMenu');
   // The menu's Ljestvica: the strip's day, one level: top eight + you (marked where your own record says so),
   // medals on the podium; another level; yesterday from the strip. Under it, your places on the last 7 days.

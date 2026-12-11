@@ -170,6 +170,7 @@ function setCell(d) {
     return markConflicts();
   }
   pick(null);
+  const prev = i.value;
   i.value = d || '';
   if (d && task) { notes[k] = []; PEERS[k].forEach(j => notes[j] = notes[j].filter(x => x !== d)); }   // its row, column and box no longer need that note
   light(k);
@@ -190,6 +191,19 @@ function setCell(d) {
     if (flagged && d) learn([[k, d]]);   // typed = what is written on paper
   }
   markConflicts();
+  // A row, column or box just finished (nine different digits, none flagged wrong) ripples out from this cell; a solved board has its own ripple (checkSolved).
+  if (d && task && String(d) !== prev && celebrated !== task.solution.join(''))
+    for (const u of UNITS) if (u.cells.includes(k) && new Set(u.cells.map(j => inputs[j].value)).size === 9 && u.cells.every(j => inputs[j].value && !inputs[j].classList.contains('wrong'))) ripple(u.cells, k, 48);
+}
+
+// The Oakever ripple: the cells flash blue and swell one after another, nearest `from` first (`step` ms per cell of distance).
+// Returns how long it runs (ms); 0 with reduced motion, when nothing plays.
+function ripple(cells, from, step) {
+  if (reduced()) return 0;
+  const dist = i => Math.abs((i / 9 | 0) - (from / 9 | 0)) + Math.abs(i % 9 - from % 9);
+  const lit = { backgroundColor: 'color-mix(in srgb, var(--hue) 50%, var(--surface))', transform: 'scale(1.07)', zIndex: 1, offset: .38 };   // the digit keeps its colour: a blue one on a full blue flash would vanish
+  cells.forEach(i => inputs[i].animate([{}, lit, {}], { duration: 420, delay: dist(i) * step, easing: 'cubic-bezier(.23, 1, .32, 1)', fill: 'backwards' }));
+  return 420 + step * Math.max(...cells.map(dist));
 }
 
 // Pad "Ovo je moj broj / tiskani broj": the picked digit, printed (grey) ↔ handwritten (blue).
@@ -1109,7 +1123,9 @@ function checkSolved() {
     return s;
   }));
   solvedButtons();
-  $('solved').showModal();
+  const wait = ripple(inputs.map((_, i) => i), 0, 32);   // the whole board ripples across, then the card
+  if (!wait) return $('solved').showModal();
+  setTimeout(() => celebrated === key && $('solved').showModal(), wait + 200);   // not if the game was left meanwhile
 }
 // The card's buttons. A game: the next one. Today's daily: on to the next level not solved yet, and the
 // result to share (quietly while levels are left, as the main button once all three are done). A scan: close.
