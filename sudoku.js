@@ -27,7 +27,7 @@ function pick(k) {
   if (armed && k !== null && !inputs[k].value && !task?.givens[k]) {
     sel = k;
     setCell(armed);
-    return arm(spent(armed) ? 0 : armed);   // all nine placed: put away
+    return arm(onward());
   }
   const tapped = k;
   if (task?.givens[k]) k = null;
@@ -104,11 +104,13 @@ addEventListener('keydown', e => {
   if (d && task && inputs[k].value) arm(d === armed || spent(d) ? 0 : d);   // a full cell: the key only presses the pad's key
   else {
     setCell(d);
-    if (armed && spent(armed)) arm(0);
+    if (armed) arm(onward());
   }
   place(k);
 });
 const spent = d => padKeys[d - 1].classList.contains('spent');
+// The armed digit, or, all nine of it placed, the next one still missing (after 9 comes 1; 0: none left).
+const onward = () => [0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => (armed - 1 + i) % 9 + 1).find(d => !spent(d)) || 0;
 
 // The tapped cell's row, column and box, and every cell holding its digit (null: none); with a digit armed, that digit.
 let lit = null;   // where the arrows go on from when no cell is picked

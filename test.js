@@ -258,6 +258,18 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await page.click('#undoBtn');
   await key(d1);
   assert.deepStrictEqual(await page.evaluate(([a, b]) => [armed, inputs[a].value, inputs[b].value], [e1, e2]), [0, '', ''], 'number first: put away');
+  // Number first: the ninth of a digit arms the next one still missing; Poništi puts the board back.
+  const [last, next, had] = await page.evaluate(d => {
+    const at = inputs.flatMap((x, i) => !x.value && task.solution[i] === d ? [i] : []);
+    for (const i of at.slice(0, -1)) { sel = i; setCell(d); }
+    const left = n => inputs.filter(x => x.value === String(n)).length < 9;
+    return [at.at(-1), [1, 2, 3, 4, 5, 6, 7, 8].map(i => (d - 1 + i) % 9 + 1).find(left), at.length];
+  }, d1);
+  await key(d1);
+  await page.evaluate(i => inputs[i].click(), last);
+  assert.deepStrictEqual(await page.evaluate(() => [armed, padKeys[armed - 1].ariaPressed]), [next, 'true'], 'number first: all nine placed → the next digit');
+  await key(next);
+  for (let i = 0; i < had; i++) await page.click('#undoBtn');
   await page.evaluate(([i, d]) => { sel = i; setCell(d); }, [empty, wrongD]);
   await new Promise(r => setTimeout(r, 1300));
   await page.reload();
