@@ -12,6 +12,7 @@
   --text: #121212; --muted: #5e5e5b; --pencil: #4b5057;   /* notes: graphite; own entries: blue ink, givens: black on grey */
   --line: #d4d3cf; --box: #121212;                       /* cell lines / 3×3 box lines */
   --printed: #cfcdc8;                                    /* cells with a printed digit */
+  --face: #ffffff; --edge: #b9b7b1; --lit: rgb(255 255 255 / .9); --drop: rgb(40 35 25 / .22);   /* 3D: key face, its side, top light, shadow */
   --primary: #141414; --on-primary: #ffffff;
   --hue: #1d5fbf; --area: #e3ebf8; --focus: #bfd2f1; --peer: #efeeeb; --same: #d3dff3;
   --positive: #1f6f3a; --hint-bg: #cdebd6;
@@ -33,7 +34,7 @@
 :root[data-theme="dark"] { color-scheme: dark;
   --ground: #111110; --surface: #1b1b1a; --raised: #282826; --control: #3d3d3a;
   --text: #f0efec; --muted: #a9a8a3; --pencil: #c4c7cc;
-  --line: #353533; --box: #d9d8d4; --printed: #3d3d38;
+  --line: #353533; --box: #d9d8d4; --printed: #464640; --face: #3a3a35; --edge: #24241f; --lit: rgb(255 255 255 / .2); --drop: rgb(0 0 0 / .6);
   --primary: #f0efec; --on-primary: #121212;
   --hue: #7fa8f0; --area: #1a2638; --focus: #284572; --peer: #2c2c2a; --same: #23395c;
   --positive: #6fcf8f; --hint-bg: #173a23;
@@ -50,7 +51,7 @@
   :root:not([data-theme="light"]) {
     --ground: #111110; --surface: #1b1b1a; --raised: #282826; --control: #3d3d3a;
     --text: #f0efec; --muted: #a9a8a3; --pencil: #c4c7cc;
-    --line: #353533; --box: #d9d8d4; --printed: #3d3d38;
+    --line: #353533; --box: #d9d8d4; --printed: #464640; --face: #3a3a35; --edge: #24241f; --lit: rgb(255 255 255 / .2); --drop: rgb(0 0 0 / .6);
     --primary: #f0efec; --on-primary: #121212;
     --hue: #7fa8f0; --area: #1a2638; --focus: #284572; --peer: #2c2c2a; --same: #23395c;
     --positive: #6fcf8f; --hint-bg: #173a23;
@@ -1191,7 +1192,7 @@ canvas { max-width: 100%; }
 @media (pointer: coarse) and (min-width: 600px) and (min-height: 600px) and (orientation: portrait) {
   body:has(#game:not([hidden])) { max-width: none; }
   #game { display: flex; width: min(100%, calc(100dvh - 360px)); margin: 0 auto; padding: 0; }
-  #game:has(#hintBtn:not([hidden]), #padKind:not([hidden])) { width: min(100%, calc(100dvh - 500px)); }   /* a third row */
+  #game:has(#hintBtn:not([hidden]), #padKind:not([hidden])) { width: min(100%, calc(100dvh - 516px)); }   /* a third row */
   #game .controls { position: relative; display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin: 8px 0 0; }
   #game #tools, #game #pad { display: contents; }
   #game #pad button, #game #tools button { position: relative; justify-content: center; min-height: 104px; background: var(--raised); border-radius: 10px; }
@@ -1215,3 +1216,16 @@ canvas { max-width: 100%; }
   #game #pad button::after { font-size: 14px; }
   body:has(#game:not([hidden])) #toast { top: 128px; bottom: auto; }   /* the keys are at the foot here */
 }
+
+/* The sudoku in 3D, shadows only (the geometry stays, so hint lines stay true). Keys are keycaps that sink when pressed. */
+#game #pad button, #game #tools button { background: var(--face); border-radius: 12px; box-shadow: inset 0 1px 0 var(--lit), 0 5px 0 var(--edge), 0 8px 12px var(--drop); transition: transform .12s cubic-bezier(.23, 1, .32, 1); }
+#game #pad button[aria-pressed="true"], #game #tools #padNotes[aria-pressed="true"] { background: var(--hue); color: var(--on-primary); transform: translateY(3px); box-shadow: inset 0 2px 4px rgb(0 0 0 / .3), 0 2px 0 var(--edge); }
+#game #pad button:active, #game #tools button:not(:disabled):active { transform: translateY(4px); box-shadow: inset 0 1px 0 var(--lit), 0 1px 0 var(--edge); transition: none; }
+#game #tools button:disabled { box-shadow: 0 2px 0 var(--edge); }
+#game .controls { row-gap: 14px; }
+#game #tools { column-gap: 6px; }   /* so the keycaps don't merge */
+@media (max-width: 879px) { #game #pad { column-gap: 4px; } }
+/* The board: a slab; printed digits stand out as tiles, the other cells are sunk. */
+#grid { box-shadow: 0 8px 0 var(--edge), 0 14px 28px var(--drop); }
+#grid input:not(.wrong, .bad, .focus) { box-shadow: inset 0 3px 6px var(--drop); }
+#grid input.given:not(.wrong, .bad, .focus) { box-shadow: inset 0 2px 0 var(--lit), inset 2px 0 0 var(--lit), inset 0 -5px 0 var(--edge), inset -2px 0 0 var(--edge); padding-bottom: 4px; }
