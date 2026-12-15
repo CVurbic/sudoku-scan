@@ -1180,3 +1180,38 @@ canvas { max-width: 100%; }
   .lblist li { animation-name: fade; }
 }
 #solved.stuck .tick { display: none; }   /* Pasijans ended without all the cards up */
+
+/* The sudoku on a tablet (touch, both sides 600px or more): big keys. Phone and computer keep their own. */
+@media (pointer: coarse) and (min-width: 600px) and (min-height: 600px) {
+  #game .gbar button, #game .gname { font-size: 18px; }
+  #game #tools svg.i { width: 30px; height: 30px; }
+  #game #tools button { font-size: 16px; }
+}
+/* Upright: the board to the edges and one block of keys under it, 1-5 and Poništi over 6-9, Bilješke and Obriši. */
+@media (pointer: coarse) and (min-width: 600px) and (min-height: 600px) and (orientation: portrait) {
+  body:has(#game:not([hidden])) { max-width: none; }
+  #game { display: flex; width: min(100%, calc(100dvh - 360px)); margin: 0 auto; padding: 0; }
+  #game:has(#hintBtn:not([hidden]), #padKind:not([hidden])) { width: min(100%, calc(100dvh - 500px)); }   /* a third row */
+  #game .controls { position: relative; display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin: 8px 0 0; }
+  #game #tools, #game #pad { display: contents; }
+  #game #pad button, #game #tools button { position: relative; justify-content: center; min-height: 104px; background: var(--raised); border-radius: 10px; }
+  #game #pad button { font-size: 48px; }
+  #game #pad button::after { position: absolute; top: 6px; left: 10px; font-size: 14px; }
+  #game #pad button[aria-pressed="true"], #game #tools #padNotes[aria-pressed="true"] { background: var(--hue); color: var(--on-primary); }
+  #game #undoBtn { grid-area: 1 / 6; }
+  #game #padNotes { grid-area: 2 / 5; }
+  #game #eraseBtn { grid-area: 2 / 6; }
+  #game #hintBtn, #game #padKind { order: 1; grid-column: span 3; }   /* after the digits, or auto-placement puts them above */
+  #game:has(#padKind[hidden]) #hintBtn, #game:has(#hintBtn[hidden]) #padKind { grid-column: 1 / -1; }
+  #game #nudge::after { right: 40px; }
+}
+/* On its side: the board as tall as the screen, the tools and a 3×3 pad at the thumb's height. */
+@media (pointer: coarse) and (min-width: 880px) and (min-height: 600px) and (orientation: landscape) {
+  body:has(#game:not([hidden])) { --col: min(calc(100dvh - 32px), calc(100vw - var(--rail, 0px) - 480px)); }
+  #game { grid-template-rows: auto 1fr auto; grid-template-areas: "board head" "board ." "board controls"; padding: 16px 0; }
+  #game #board { grid-row: 1 / -1; }
+  #game #tools button { min-height: 76px; }
+  #game #pad button { min-height: 100px; font-size: 40px; }
+  #game #pad button::after { font-size: 14px; }
+  body:has(#game:not([hidden])) #toast { top: 128px; bottom: auto; }   /* the keys are at the foot here */
+}

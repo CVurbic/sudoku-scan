@@ -432,7 +432,7 @@ function placeBubble() {
   const h = box.offsetHeight, roof = (bar.bottom <= b.top ? bar.bottom + 4 : 8) - b.top;   // roof: under the top bar (phone) or the screen's top
   const span = i => { const r = inputs[i].getBoundingClientRect(); return [r.top - b.top, r.bottom - b.top]; };
   const main = bubbleAt.main.map(span), mT = Math.min(...main.map(s => s[0])), mB = Math.max(...main.map(s => s[1]));
-  const ctl = $('tools').getBoundingClientRect(), floor = (ctl.top > b.top + H ? ctl.top : innerHeight) - b.top - 8;   // the buttons under the board, or the screen's bottom
+  const ctl = $('tools').closest('.controls').getBoundingClientRect(), floor = (ctl.top > b.top + H ? ctl.top : innerHeight) - b.top - 8;   // the buttons under the board, or the screen's bottom
   // Marked cells covered cost most, then any of the board (with the gap under it) covered, so it sinks
   // under the board as far as it fits, then distance from the main cells.
   const cost = top => bubbleAt.avoid.reduce((c, i) => { const [t, btm] = span(i); return c + (t < top + h && btm > top ? (bubbleAt.main.includes(i) ? 3 : 1) : 0); }, 0) * 1e4
