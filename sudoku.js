@@ -130,7 +130,8 @@ let paused = false;   // the board under the veil (pause): see pause()
 
 // Where the board's progress (values, notes, elapsed) is kept: today's daily in its day, any other task in itself.
 const state = () => task.daily ? daily : task;
-const saveState = () => { if (task.daily) saveDaily(); else try { localStorage.sudokuTask = JSON.stringify(task); } catch {} };
+const solo = () => !!(task?.daily || task?.duel);   // no help, nothing judged
+const saveState = () => { if (task.duel) duelChanged(); else if (task.daily) saveDaily(); else try { localStorage.sudokuTask = JSON.stringify(task); } catch {} };
 
 // Saved progress back on the board: typed digits (judged, except in the solo daily) and notes.
 function restore(st) {
@@ -139,7 +140,7 @@ function restore(st) {
     const d = task.givens[i] ? 0 : +st.values?.[i] || 0;
     x.className = '';
     x.value = d || '';
-    if (d && !task.daily) x.classList.add(d === task.solution[i] ? 'ok' : 'wrong');
+    if (d && !solo()) x.classList.add(d === task.solution[i] ? 'ok' : 'wrong');
     notes[i] = [...st.notes?.[i] ?? ''].map(Number);
   });
 }
@@ -154,7 +155,7 @@ $('undoBtn').onclick = () => {
   const x = inputs[u.k];
   x.value = u.v;
   x.classList.remove('ok', 'wrong', 'maybe', 'hint');
-  if (u.v && !task.daily && !task.givens[u.k]) x.classList.add(+u.v === task.solution[u.k] ? 'ok' : 'wrong');
+  if (u.v && !solo() && !task.givens[u.k]) x.classList.add(+u.v === task.solution[u.k] ? 'ok' : 'wrong');
   light(u.k);
   markConflicts();
 };
@@ -186,7 +187,7 @@ function setCell(d) {
     i.classList.toggle('given', !!d && !i.classList.contains('entry'));
     entryLabel();
   }
-  if (task && !task.daily && !task.givens[k]) {   // the daily is solo: nothing judged, only duplicates show (markConflicts)
+  if (task && !solo() && !task.givens[k]) {   // the daily is solo: nothing judged, only duplicates show (markConflicts)
     const flagged = i.classList.contains('maybe') || i.classList.contains('wrong');
     i.classList.remove('ok', 'wrong', 'maybe');
     if (d) i.classList.add(d === task.solution[k] ? 'ok' : 'wrong');
@@ -226,32 +227,34 @@ function showTask() {
     inp.classList.remove('entry');
   });
   entryLabel();
-  const solo = !task || !!task.daily;   // the daily is solo
-  for (const id of ['hintBtn', 'solveBtn', 'candsBtn', 'explainBtn']) $(id).hidden = solo;
-  $('paperBtn').hidden = solo || !!task.random;   // a scanned sudoku's paper
-  $('undoBtn').hidden = $('padNotes').hidden = $('moreBtn').hidden = $('keysNotes').hidden = $('keysUndo').hidden = !task;
+  const alone = !task || solo();
+  for (const id of ['hintBtn', 'solveBtn', 'candsBtn', 'explainBtn']) $(id).hidden = alone;
+  $('paperBtn').hidden = alone || !!task.random;   // a scanned sudoku's paper
+  $('undoBtn').hidden = $('padNotes').hidden = $('keysNotes').hidden = $('keysUndo').hidden = !task;
+  $('moreBtn').hidden = !task || !!task.duel;
   $('padKind').hidden = $('setTask').hidden = !!task;
-  $('timer').hidden = !task?.daily && !task?.random;
-  $('pauseBtn').hidden = $('timer').hidden || !!state().solvedAt;   // ‖: any game with a clock, till solved
+  $('timer').hidden = !solo() && !task?.random;
+  $('pauseBtn').hidden = $('timer').hidden || !!task.duel || !!state().solvedAt;   // ‖: any game with a clock, till solved
   if (!$('timer').hidden) $('timer').textContent = clock(state().elapsed);
   if (task) diffPill($('diff'), saved().find(e => e.key === task.solution.join(''))?.diff ?? difficulty(task.givens, task.solution));
   else $('diff').hidden = true;
+  duelRace();
 }
 
 // The name row: what is being played (and its date), or before a task what is being typed and how many digits.
 function gameHead() {
   const n = inputs.filter(x => x.value).length;
-  $('gameName').textContent = !task ? (lastProbs ? 'Provjeri očitanje' : 'Upiši sudoku') : gameKind() + (task.daily || task.random ? ` · ${LEVELS[task.level][1]}` : '');
+  $('gameName').textContent = !task ? (lastProbs ? 'Provjeri očitanje' : 'Upiši sudoku') : gameKind() + (solo() || task.random ? ` · ${LEVELS[task.level][1]}` : '');
   $('gameSide').textContent = !task ? `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'broj' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? 'broja' : 'brojeva'}`
     : task.daily ? new Date(task.daily + 'T12:00').toLocaleDateString('hr', { day: 'numeric', month: 'numeric' }) : '';
 }
-const gameKind = () => task.random ? 'Nova igra' : task.daily ? 'Dnevni' : 'Skenirani sudoku';
+const gameKind = () => task.duel ? 'Duel' : task.random ? 'Nova igra' : task.daily ? 'Dnevni' : 'Skenirani sudoku';
 
 // Candidates: in every empty cell the digits still possible there (from the givens and right entries).
 let showCands = false;
 // Off (or in the solo daily): the user's own notes instead.
 function drawCands() {
-  const auto = showCands && !task?.daily;
+  const auto = showCands && !solo();
   $('cands').hidden = !task;
   $('cands').classList.toggle('mine', !auto);
   if (!task) return;
@@ -576,7 +579,7 @@ function showMenu() {
     };
     return b;
   }));
-  const key = task && celebrated !== task.solution.join('') ? task.solution.join('') : null;   // solved (or "Riješi sve"): nothing to go on with
+  const key = task && !task.duel && celebrated !== task.solution.join('') ? task.solution.join('') : null;   // solved (or "Riješi sve"): nothing to go on with
   $('homeResume').hidden = !key;
   if (key) {
     const done = inputs.map((x, i) => task.givens[i] ? 0 : +x.value || 0), blanks = task.givens.filter(d => !d).length;
@@ -1108,6 +1111,7 @@ function checkSolved() {
   if (!task || celebrated === key || !inputs.every((x, i) => +x.value === task.solution[i])) return;
   celebrated = key;
   $('pauseBtn').hidden = true;
+  if (task.duel) return duelSolved();
   card = 'sudoku';
   $('solved').className = '';   // no Dinango's or the crossword's extras
   $('solvedMenu').textContent = 'Izbornik';
@@ -1186,7 +1190,7 @@ $('solvedMenu').onclick = () => { $('solved').close(); go({ tango: 'games', nit:
 // a finished board celebrated.
 function markConflicts() {
   if (task) {
-    remember(task.solution, task.givens, inputs.map((x, i) => (task.daily ? +x.value === task.solution[i] : x.classList.contains('ok')) ? task.solution[i] : 0),
+    if (!task.duel) remember(task.solution, task.givens, inputs.map((x, i) => (task.daily ? +x.value === task.solution[i] : x.classList.contains('ok')) ? task.solution[i] : 0),
       task.daily ? { daily: task.daily, level: task.level } : task.random ? { random: true, level: task.level, time: task.elapsed } : {});
     const st = state();   // the board as it is, wrong digits and notes too: back after a reload
     st.values = inputs.map(x => +x.value || 0).join('');
@@ -1395,6 +1399,8 @@ function openShared() {
   const g = /^[0-9a-z]{1,60}$/.test(s) && [...[...s].reduce((n, c) => n * 36n + BigInt(parseInt(c, 36)), 0n).toString().padStart(81, '0')].map(Number);
   const sols = g && g.length === 81 && g.filter(Boolean).length >= 17 ? solve(g) : [];
   if (sols.length !== 1) { go('menu'); say('Ovaj link ne vodi na ispravan sudoku.', Infinity); return true; }
+  const vs = q.get('vs');
+  if (/^[a-z0-9]{6}$/.test(vs)) { duelJoin(g, sols[0], vs); return true; }
   const key = sols[0].join(''), e = saved().find(x => x.key === key);
   if (task?.solution.join('') === key) { go('game'); if (task.daily && !daily.solvedAt) openDaily(task.level, task.daily); }
   else if (e) openTask(e);

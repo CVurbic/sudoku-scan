@@ -329,6 +329,7 @@
       <p id="dayLate" class="late" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6L4 8.7"/><path d="M4 4v4.7h4.7"/><path d="M12 8v4l3 2"/></svg>Naknadno: sat ide kao i inače, rezultat je samo tvoj. Vidjet ćeš koje bi mjesto bio.</p>
       <div id="homeDays" class="boards"></div>
     </div>
+    <button id="duelBtn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 5h11l-2 3.5 2 3.5H5"/></svg><span><b>Izazovi prijatelja</b><small>Isti sudoku uživo, tko će brže</small></span><span aria-hidden="true">›</span></button>
     <div class="hsec">
       <h3>Nova igra<span class="tag"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 00-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0012 3z"/></svg>sa savjetima</span></h3>
       <div id="newLevels" class="boards"></div>
@@ -373,8 +374,13 @@
     <p class="gname"><b id="gameName"></b><span id="gameSide"></span></p>
     <p id="diff" class="diffpill" hidden></p>
   </div>
+<div id="race" hidden>
+    <div class="lane"><div class="road"><div class="run"><span class="dav"></span></div></div><b></b></div>
+    <div class="lane foe"><div class="road"><div class="run"><span class="dav"></span></div></div><b></b></div>
+  </div>
 <div id="board">
   <div id="grid"></div>
+  <b id="count" role="status" hidden></b>
   <!-- The veil (pause): over the board, unreadable under it; a daily opens with it up. -->
   <div id="veil" hidden><button id="veilGo"><span class="ring"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5l13 7.5-13 7.5z"/></svg></span><b>Kreni</b></button></div>
   <p id="veilNote"></p>
@@ -410,6 +416,35 @@
   </div>
 </section>
 
+<section id="duel" hidden>
+  <div class="bar"><button id="duelBack"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Izbornik</button></div>
+  <div class="dcard" id="dNew">
+    <h2>Izazovi prijatelja</h2>
+    <p>Isti sudoku, oboje krećete istovremeno. Bez Savjeta.</p>
+    <div class="seg" id="dLv"><button>Lagano</button><button>Srednje</button><button>Teško</button></div>
+  </div>
+  <div class="dcard" id="dLobby" hidden>
+    <h2 id="dTitle"></h2>
+    <p>Kreće kad ste oboje spremni.</p>
+    <div class="dwho"><span class="dav"></span><b id="dMe"></b><small id="dMeS"></small></div>
+    <div class="dwho foe"><span class="dav"></span><b id="dFoe"></b><small id="dFoeS"></small></div>
+  </div>
+  <div class="dcard" id="dEnd" hidden>
+    <h2 id="dResult" role="status"></h2>
+    <p id="dResultSub"></p>
+    <div id="dTimes"><div><span></span><b></b></div><div><span></span><b></b></div></div>
+  </div>
+  <div class="dcard" id="dScore" hidden>
+    <h3 id="dTotal"></h3>
+    <div id="dScoreRow"><div><b></b><span></span></div><span aria-hidden="true">:</span><div><b></b><span></span></div></div>
+  </div>
+  <input id="dName" class="field" maxlength="20" autocomplete="nickname" placeholder="Tvoje ime" aria-label="Tvoje ime u duelu">
+  <button id="dGo" class="dbtn main"></button>
+  <button id="dAlt" class="dbtn">Pošalji link ponovno</button>
+  <button id="dQuit" class="dbtn">Izađi iz duela</button>
+  <div class="dcard" id="dFriends" hidden><h3>Tvoji dueli</h3><ul id="dList"></ul></div>
+</section>
+
 <nav id="tabs" hidden>
   <button id="tabGames"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></svg>Igre</button>
   <button id="tabPast"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>Povijest</button>
@@ -426,6 +461,7 @@
 <script src="pas.js"></script>
 <script src="mj.js"></script>
 <script src="krizaljka.js"></script>
+<script src="duel.js"></script>
 <script src="sync.js"></script>   <!-- the signed-in progress on the server (after app.js: the tokens) -->
 <script>
 // The saved game, now that everything it needs exists, as it was left. Back where the user was: the
@@ -445,6 +481,7 @@ if (!openShared()) {   // a shared link wins
   else if (wasIn === 'mj') localStorage.mjOn === 'game' ? mjGame() : openMj();
   else if (!XW_OFF && wasIn === 'xwplay' && xwGet('xwGames')[localStorage.xwOn]) xwOpen(localStorage.xwOn);
   else go(['menu', 'tmenu', 'past', ...XW_OFF ? [] : ['xw']].includes(wasIn) ? wasIn : 'games');
+  duelResume();   // a duel in this tab: back to it
 }
 </script>
 <script>navigator.serviceWorker?.register('sw.js').catch(() => {});</script>   <!-- offline + install (sw.js) -->

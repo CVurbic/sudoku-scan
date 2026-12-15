@@ -1341,6 +1341,79 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   });
   assert.deepStrictEqual(sw, ['{"g":"computer"}', '{"2026-11-23":35}', 'phone', 'here'], 'sync: safe keys written mid-game, the newer game elsewhere still wins; no time here: local');
   console.log('sync: unions, better results, solved dailies kept, either order, idempotent, mid-game writes');
+  {
+  // Duel: two players in separate storage, the socket faked through node: invite link, both ready, the race, a
+  // winner and both logs, a reload mid-race, a rematch.
+  const players = [], room = async () => {
+    const ctx = await cam.createBrowserContext(), p = await ctx.newPage(), i = players.length;
+    players.push({ ctx, p });
+    p.on('pageerror', e => console.log('PAGE ERROR', e.message));
+    await p.exposeFunction('wire', s => players.forEach((o, j) => j !== i && o.p.evaluate(s => window.sock?.onmessage({ data: s }), s).catch(() => {})));
+    await p.evaluateOnNewDocument(() => {
+      window.WebSocket = class { constructor() { this.readyState = 1; window.sock = this; setTimeout(() => this.onopen?.()); }
+        send(s) { if (JSON.parse(s).event === 'broadcast') wire(s); } close() {} };
+      navigator.share = async d => { window.shared = d.url; };
+    });
+    await p.setViewport({ width: 390, height: 844 });
+    return p;
+  };
+  const A = await room(), B = await room();
+  await A.goto('http://localhost:8768/');
+  await A.evaluate(() => { localStorage.duelName = 'Chris'; go('menu'); });
+  await A.reload();
+  await A.click('#duelBtn');
+  await A.click('#dLv button:nth-child(1)');
+  await A.click('#dGo');
+  await A.waitForFunction(() => window.shared);
+  const invite = await A.evaluate(() => window.shared);
+  assert.ok(/\?s=[0-9a-z]+&vs=[a-z0-9]{6}$/.test(invite), 'duel: the invite link ' + invite);
+  await B.goto('http://localhost:8768/');
+  await B.evaluate(() => localStorage.duelName = 'Ana');
+  await B.goto(invite.replace(/^https?:\/\/[^/]+/, 'http://localhost:8768'));
+  await A.waitForFunction(() => document.getElementById('dFoe').textContent === 'Ana');
+  await B.waitForFunction(() => document.getElementById('dFoe').textContent === 'Chris');
+  await A.click('#dGo');
+  await B.click('#dGo');
+  for (const p of players.map(o => o.p)) await p.waitForFunction(() => view === 'game' && task.duel && !count.hidden);
+  assert.deepStrictEqual(await A.evaluate(() => [document.querySelector('#hintBtn').hidden, moreBtn.hidden, pauseBtn.hidden, paused]), [true, true, true, true], 'duel: solo, no pause, waiting');
+  for (const p of [A, B]) await p.waitForFunction(() => count.hidden && !paused, { timeout: 10000 });
+  assert.strictEqual(await A.evaluate(() => task.givens.join('')), await B.evaluate(() => task.givens.join('')), 'duel: the same sudoku');
+  const fill = (p, n) => p.evaluate(n => { let left = n; for (let i = 0; i < 81 && left; i++) if (!task.givens[i] && !inputs[i].value) { pick(i); setCell(task.solution[i]); left--; } }, n);
+  await fill(B, 5);
+  await A.waitForFunction(() => /^5\//.test(race.children[1].querySelector('b').textContent));
+  await B.reload();
+  await B.waitForFunction(() => view === 'game' && task.duel && inputs.filter((x, i) => x.value && !task.givens[i]).length === 5);
+  await fill(A, 81);
+  await A.waitForFunction(() => view === 'duel' && dResult.textContent === 'Prvi na cilju!', { timeout: 10000 });
+  await B.waitForFunction(() => /\d:\d\d/.test(race.children[1].querySelector('b').textContent));
+  await fill(B, 81);
+  await B.waitForFunction(() => view === 'duel' && dResult.textContent === 'Chris: brže', { timeout: 10000 });
+  await A.waitForFunction(() => dResult.textContent === 'Pobjeda!');
+  const log = p => p.evaluate(() => Object.values(JSON.parse(localStorage.duelLog)).map(e => [e.foe, e.ms < e.foeMs, e.ms > 0 && e.foeMs > 0]));
+  assert.deepStrictEqual([await log(A), await log(B)], [[['Ana', true, true]], [['Chris', false, true]]], 'duel: both logs');
+  const score = p => p.evaluate(() => [!dScore.hidden, dTotal.textContent, [...dScoreRow.querySelectorAll('b')].map(b => b.textContent).join(':')]);
+  assert.deepStrictEqual([await score(A), await score(B)], [[true, 'Ukupno, 1 duel', '1:0'], [true, 'Ukupno, 1 duel', '0:1']], 'duel: the score on the end card');
+  assert.deepStrictEqual(await A.evaluate(() => [localStorage.sudokuTask ?? null, (JSON.parse(localStorage.sudokuHistory || '[]')).length]), [null, 0], 'duel: not a task, not in Povijest');
+  const first = await A.evaluate(() => duel.givens.join(''));
+  await B.click('#dGo');
+  await A.waitForFunction(() => view === 'duel' && !dLobby.hidden && duel.round === 1);
+  assert.notStrictEqual(await A.evaluate(() => duel.givens.join('')), first, 'duel: a rematch has a new sudoku');
+  await A.click('#dGo');
+  for (const p of [A, B]) await p.waitForFunction(() => view === 'game' && task.duel && task.round === 1);
+  await A.click('#backBtn');
+  await A.click('#duelBtn');
+  assert.ok(await A.evaluate(() => view === 'game' && !!task.duel), 'duel: left and back');
+  await A.evaluate(() => duelQuit());
+  assert.deepStrictEqual(await A.evaluate(() => [view, duel, sessionStorage.sudokuDuel ?? null, race.hidden]), ['menu', null, null, true], 'duel: quit');
+  // The friends' list: by name, whatever its case; unfinished = lost, only mine = won, equal times = neither.
+  await A.evaluate(() => { localStorage.duelLog = JSON.stringify({ a: { at: 1, foe: 'ana', ms: 5, foeMs: 9 }, b: { at: 3, foe: 'Ana', ms: null, foeMs: 9 }, c: { at: 2, foe: 'Ana', ms: 7, foeMs: 7 },
+    d: { at: 4, foe: 'Marko', ms: 8, foeMs: null } }); });
+  await A.click('#duelBtn');
+  assert.deepStrictEqual(await A.evaluate(() => [...dList.children].map(li => [li.querySelector('.t b').textContent, li.querySelector('.n').textContent, /(\d+) duel/.exec(li.textContent)[1]])),
+    [['Marko', '1 : 0', '1'], ['Ana', '1 : 1', '3']], 'duel: the friends list');
+  for (const o of players) await o.ctx.close();
+  console.log('duel: invite link, lobby, countdown, race, reload, winner, logs, rematch, quit');
+  }
   await cam.close(); fs.unlinkSync(mjpeg); server.close();
   console.log('ALL OK');
 })().catch(e => { console.error(e.message); process.exit(1); });
