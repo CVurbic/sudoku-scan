@@ -240,6 +240,23 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   assert.deepStrictEqual(await page.evaluate(i => [inputs[i].classList.contains('wrong'), notes[i].length, toast.classList.contains('on')], empty), [true, 0, false], 'game: judged, notes gone, the tip with them');
   await page.click('#undoBtn');
   assert.deepStrictEqual(await page.evaluate(i => [inputs[i].value, notes[i]], empty), ['', [3, 5]], 'undo: digit out, notes back');
+  // Notes, drag: digit armed + notes on, a drag over empty cells of one row pencils it into each (and out again).
+  const run = await page.evaluate(() => { for (let r = 0; r < 9; r++) { const c = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(j => r * 9 + j).filter(k => !task.givens[k] && !inputs[k].value); for (let j = 0; j + 2 < c.length; j++) if (c[j + 2] - c[j] === 2) return c.slice(j, j + 3); } });
+  const mid = k => page.evaluate(k => { const r = inputs[k].getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, k);
+  const dragRun = async () => { const [x0, y0] = await mid(run[0]), [x2, y2] = await mid(run[2]); await page.mouse.move(x0, y0); await page.mouse.down(); await page.mouse.move((x0 + x2) / 2, y0, { steps: 4 }); await page.mouse.move(x2, y2, { steps: 4 }); await page.mouse.up(); };
+  await page.click('#padNotes');
+  await page.evaluate(() => [...document.querySelectorAll('#pad button')].find(b => b.textContent === '1').click());
+  await page.evaluate(() => { window.vib = 0; navigator.vibrate = () => vib++; });
+  await dragRun();
+  assert.strictEqual(await page.evaluate(() => vib), 3, 'feedback: one buzz per note');
+  await page.evaluate(() => localStorage.feel = '0');   // About: Zvuk i vibracija off
+  assert.deepStrictEqual(await page.evaluate(r => r.map(k => notes[k].includes(1)), run), [true, true, true], 'drag: the armed digit pencilled into every cell crossed');
+  await dragRun();
+  assert.deepStrictEqual(await page.evaluate(r => r.map(k => notes[k].includes(1)), run), [false, false, false], 'drag again: pencilled out of all');
+  assert.strictEqual(await page.evaluate(() => { const v = vib; delete localStorage.feel; return v; }), 3, 'feedback: off = silent');
+  await page.click('#padNotes');
+  await page.evaluate(() => arm(0));
+  await new Promise(r => setTimeout(r, 350));   // the click guard after a drag
   const given = await page.evaluate(() => task.givens.findIndex(Boolean));
   await page.evaluate(i => inputs[i].click(), given);
   assert.ok(await page.evaluate(i => inputs.every((x, j) => x.classList.contains('same') === (x.value === inputs[i].value)) && inputs.some(x => x.classList.contains('peer')), given), 'same digit + peers lit');

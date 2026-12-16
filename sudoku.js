@@ -7,7 +7,7 @@
 const inputs = Array.from({ length: 81 }, (_, k) => {
   const i = document.createElement('input');
   i.readOnly = true; i.inputMode = 'none'; i.tabIndex = -1;   // the arrows walk the board: Tab skips its 81 cells
-  i.onclick = () => pick(k);
+  i.onclick = () => stopClick ? stopClick = false : pick(k);
   $('grid').append(i);
   return i;
 });
@@ -48,10 +48,43 @@ function showSel(seen) {
 let armed = 0;
 function arm(d) {
   armed = d;
+  paintOn();
   padKeys.forEach((b, j) => b.ariaPressed = String(j + 1 === d));
   pick(null);
 }
 addEventListener('keydown', e => e.key === 'Escape' && armed && arm(0));
+
+// Notes with a digit armed: a drag over cells pencils it into every one (or out of every one, if the first cell had it).
+// The pointer's cell comes from the grid's geometry (a touch stays captured by the cell it began on).
+let paint = null, stopClick = false;
+const paintOn = () => $('grid').classList.toggle('painting', !!(armed && noting && task));   // touch-action: none only then, or the page can't scroll over the board
+const gridCell = e => {
+  const r = $('grid').getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+  return x < 0 || x >= 1 || y < 0 || y >= 1 ? -1 : (y * 9 | 0) * 9 + (x * 9 | 0);
+};
+function paintTo(e) {
+  const k = gridCell(e);
+  if (k < 0 || k === paint.last) return;
+  paint.last = k;
+  if (inputs[k].value || task.givens[k] || notes[k].includes(armed) !== paint.had) return;
+  paint.n++; sel = k; setCell(armed);
+}
+$('grid').addEventListener('pointerdown', e => {
+  stopClick = false;
+  if (!armed || !noting || !task || e.button) return;
+  const k = gridCell(e);
+  paint = { had: k >= 0 && !inputs[k].value && notes[k].includes(armed), last: -1, n: 0 };
+  paintTo(e);
+});
+addEventListener('pointermove', e => paint && paintTo(e));
+for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => {
+  if (!paint) return;
+  const n = paint.n;
+  paint = null;
+  if (!n) return;
+  arm(onward());
+  stopClick = true; setTimeout(() => stopClick = false, 300);   // the click ending a tap must not toggle the cell again
+});
 
 // The cursor on cell k, printed ones too (the keyboard only: a tap on a printed cell must leave the pad free to arm).
 // Focus goes along, so a screen reader reads the cell.
@@ -160,12 +193,27 @@ $('undoBtn').onclick = () => {
   markConflicts();
 };
 
+// A short tick and buzz for every digit or note put in (About: "Zvuk i vibracija"; off = localStorage.feel '0'). Vibration: Android only.
+let ac;
+function tick(note) {
+  if (localStorage.feel === '0') return;
+  navigator.vibrate?.(note ? 6 : 10);
+  try {
+    ac ??= new AudioContext();
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+    o.frequency.value = note ? 1500 : 950;
+    g.gain.setValueAtTime(.05, t); g.gain.exponentialRampToValueAtTime(.0001, t + .05);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + .05);
+  } catch {}
+}
+
 // Pad digit (0 = empty) into the picked cell. In notes mode an empty cell gets it pencilled in or out
 // instead, and the pad stays for the next one.
 function setCell(d) {
   const k = sel, i = inputs[k];
   if (k === null || task?.givens[k]) return;   // a digit with no cell picked, or the cursor on a printed one, does nothing
   idle = 0;
+  tick(noting && task && !i.value);
   if (d && tipOn) { tipOn = false; say(''); }   // the first digit puts the first games' tip away
   undo.push({ k, v: i.value, notes: notes.slice() });   // notes are replaced, never changed in place
   if (noting && task && !i.value) {
@@ -596,7 +644,8 @@ function showMenu() {
 }
 $('homeResume').onclick = () => task.daily ? openDaily(task.level, task.daily) : go('game');   // a daily: its card, the clock waits for it
 $('manualBtn').onclick = () => { clearBoard(); go('game'); };
-$('aboutBtn').onclick = () => { $('aboutName').value = lbName(); $('about').showModal(); };
+$('feel').onchange = () => localStorage.feel = $('feel').checked ? '1' : '0';
+$('aboutBtn').onclick = () => { $('feel').checked = localStorage.feel !== '0'; $('aboutName').value = lbName(); $('about').showModal(); };
 $('aboutClose').onclick = () => $('about').close();
 
 // ‹ Izbornik: the game stays (saved, and "Nastavi" brings it back). A sudoku still being typed in or
@@ -1092,6 +1141,7 @@ $('padNotes').onclick = () => {
   noting = !noting;
   $('padNotes').ariaPressed = String(noting);
   $('pad').classList.toggle('noting', noting);
+  paintOn();
 };
 $('padKind').onclick = () => {   // the selected digit: printed ↔ handwritten
   const f = live?.frozen;

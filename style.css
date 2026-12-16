@@ -252,6 +252,7 @@ span.hrow { display: flex; align-items: center; }   /* a row that opens nothing 
 #grid input:nth-child(9n+3), #grid input:nth-child(9n+6) { border-right: 2px solid var(--box); }
 #grid input:nth-child(n+19):nth-child(-n+27), #grid input:nth-child(n+46):nth-child(-n+54) { border-bottom: 2px solid var(--box); }
 #grid input { cursor: pointer; }
+#grid.painting { touch-action: none; }   /* a drag pencils a note into cells, it doesn't scroll */
 #grid input.sel { outline: 3px solid var(--hue); outline-offset: -3px; }   /* picked for the pad */
 
 /* Cell states. Each one also differs by more than colour: weight, dotted underline, bottom bar, ring or cross. */
