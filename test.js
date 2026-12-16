@@ -285,6 +285,9 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await key(d1);
   await page.evaluate(i => inputs[i].click(), last);
   assert.deepStrictEqual(await page.evaluate(() => [armed, padKeys[armed - 1].ariaPressed]), [next, 'true'], 'number first: all nine placed → the next digit');
+  await page.click('#undoBtn');
+  assert.deepStrictEqual(await page.evaluate(i => [armed, inputs[i].value], last), [d1, ''], 'number first: Poništi picks that digit again');
+  await page.evaluate(i => inputs[i].click(), last);
   await key(next);
   for (let i = 0; i < had; i++) await page.click('#undoBtn');
   await page.evaluate(([i, d]) => { sel = i; setCell(d); }, [empty, wrongD]);

@@ -191,6 +191,7 @@ $('undoBtn').onclick = () => {
   if (u.v && !solo() && !task.givens[u.k]) x.classList.add(+u.v === task.solution[u.k] ? 'ok' : 'wrong');
   light(u.k);
   markConflicts();
+  if (u.armed) arm(u.armed);   // the digit picked then is picked again (the ninth of it had moved on to the next)
 };
 
 // A short tick and buzz for every digit or note put in (About: "Zvuk i vibracija"; off = localStorage.feel '0'). Vibration: Android only.
@@ -215,7 +216,7 @@ function setCell(d) {
   idle = 0;
   tick(noting && task && !i.value);
   if (d && tipOn) { tipOn = false; say(''); }   // the first digit puts the first games' tip away
-  undo.push({ k, v: i.value, notes: notes.slice() });   // notes are replaced, never changed in place
+  undo.push({ k, v: i.value, notes: notes.slice(), armed });   // notes are replaced, never changed in place
   if (noting && task && !i.value) {
     notes[k] = !d ? [] : notes[k].includes(d) ? notes[k].filter(x => x !== d) : [...notes[k], d].sort();
     return markConflicts();
