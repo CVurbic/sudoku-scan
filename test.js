@@ -129,6 +129,22 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await page.click('#themeBar');
   assert.deepStrictEqual(await theme(), ['light', 'light', 'rgb(244, 243, 241)', 'Tema: Svijetla'], 'theme: Svijetla over the phone');
   await page.click('#themeBar'); await page.click('#themeBar');   // back to Auto for the rest
+  // ⋯ → Tema: a tap on a pastel switches at once, the sheet stays open, the circle is checked; kept over a reload,
+  // light on a dark phone; Igre's button goes from a pastel to Auto.
+  await page.evaluate(() => more.showModal()); await new Promise(r => setTimeout(r, 300));
+  await page.click('#themePick [data-t="menta"]');
+  assert.deepStrictEqual(await page.evaluate(() => [more.open, themePick.querySelector('[aria-checked="true"]').dataset.t, themeName.textContent]), [true, 'menta', 'Tema Menta + breskva'], 'theme: ⋯ → Tema picks Menta, sheet open');
+  assert.deepStrictEqual(await theme(), ['menta', 'menta', 'rgb(238, 247, 242)', 'Tema: Menta + breskva'], 'theme: Menta');
+  await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }]);
+  await page.reload();
+  assert.deepStrictEqual(await theme(), ['menta', 'menta', 'rgb(238, 247, 242)', 'Tema: Menta + breskva'], 'theme: Menta kept, light on a dark phone');
+  await page.evaluate(() => more.showModal()); await new Promise(r => setTimeout(r, 300));
+  await page.click('#themePick [data-t="lnoc"]');
+  assert.deepStrictEqual(await theme(), ['lnoc', 'lnoc', 'rgb(28, 26, 36)', 'Tema: Pastelna noć'], 'theme: Pastelna noć');
+  await page.evaluate(() => more.close());
+  await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
+  await page.click('#themeBar');
+  assert.deepStrictEqual(await theme(), ['', '', 'rgb(244, 243, 241)', 'Tema: Auto'], 'theme: from a pastel, the button gives Auto');
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);   // no ripple before the cards: the tests read them at once (the ripple has its own test below)
   console.log('theme: Auto → Svijetla → Tamna, kept, wins over the phone');
 

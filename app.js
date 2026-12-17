@@ -89,22 +89,42 @@ function railFold() {
 }
 $('railFold').onclick = railFold;
 
-// The theme: Auto (the phone's), Svijetla or Tamna; one tap moves to the next. index.html sets it before the first paint.
-const THEMES = [['', 'Auto', '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor"/>'],
-  ['light', 'Svijetla', '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>'],
-  ['dark', 'Tamna', '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/>']];
+// The theme: Auto (the phone's), Svijetla, Tamna or a pastel (style.css). Igre's button steps Auto → Svijetla → Tamna
+// (from a pastel: Auto); ⋯ → Tema has a circle for each, its ink and its picked cell on its ground, and switches at once.
+// index.html sets it before the first paint.
+const SUN = '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
+  MOON = '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/>';
+const THEMES = [   // [data-theme, name, icon, ground, ink, picked cell]
+  ['', 'Auto', '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor"/>'],
+  ['light', 'Svijetla', SUN, '#f4f3f1', '#1d5fbf', '#bfd2f1'], ['dark', 'Tamna', MOON, '#111110', '#7fa8f0', '#284572'],
+  ['menta', 'Menta + breskva', SUN, '#eef7f2', '#2f8f6b', '#fdd6c0'], ['lavanda', 'Lavanda + limun', SUN, '#f4f1fa', '#6a3fc2', '#fbeaa0'],
+  ['nebo', 'Nebo + ruža', SUN, '#eef4fb', '#3d7fd9', '#f8c9da'], ['breskva', 'Breskva + kadulja', SUN, '#fbf1ea', '#c0532a', '#c9e4cf'],
+  ['bombon', 'Bombon', SUN, '#f7f4fb', '#5b5bd6', '#fdd9c4'], ['ruza', 'Ruža + menta', SUN, '#fcf1f4', '#c94f7c', '#bfe8d6'],
+  ['lnoc', 'Pastelna noć', MOON, '#1c1a24', '#c3b1f5', '#4a3f6b'], ['mnoc', 'Menta noć', MOON, '#141c1a', '#9fe3c8', '#5a3d30']];
+for (const [t, name, , g, ink, cell] of THEMES) {
+  const b = document.createElement('button'), i = document.createElement('i');
+  b.role = 'radio'; b.title = b.ariaLabel = name; b.dataset.t = t;
+  i.style.background = t ? `linear-gradient(135deg, ${ink} 50%, ${cell} 50%)` : 'linear-gradient(135deg, #f4f3f1 50%, #111110 50%)';
+  if (t) i.style.boxShadow = `inset 0 0 0 4px ${g}`;
+  b.append(i); b.onclick = () => setTheme(t); $('themePick').append(b);
+}
 function showTheme() {
-  const t = document.documentElement.dataset.theme || '', [, name, icon] = THEMES.find(x => x[0] === t);
+  const t = document.documentElement.dataset.theme || '', [, name, icon, g] = THEMES.find(x => x[0] === t) || THEMES[0];
   for (const b of [$('themeBar'), $('themeRail')]) { b.querySelector('svg').innerHTML = icon; b.title = b.ariaLabel = `Tema: ${name}`; }
   $('themeRail').querySelector('small').textContent = name;
+  $('themeName').querySelector('small').textContent = name;
+  for (const b of $('themePick').children) b.ariaChecked = b.dataset.t === t;
   // the browser's bar: the chosen theme's ground, or back to each media query's own
-  document.querySelectorAll('meta[name=theme-color]').forEach((m, i) => m.content = t ? (t === 'dark' ? '#111110' : '#f4f3f1') : ['#f4f3f1', '#111110'][i]);
+  document.querySelectorAll('meta[name=theme-color]').forEach((m, i) => m.content = t ? g : ['#f4f3f1', '#111110'][i]);
 }
-document.querySelectorAll('.theme').forEach(b => b.onclick = () => {
-  const t = THEMES[(THEMES.findIndex(x => x[0] === (document.documentElement.dataset.theme || '')) + 1) % 3][0];
+function setTheme(t) {
   if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
   try { t ? localStorage.theme = t : localStorage.removeItem('theme'); } catch {}
   showTheme();
+}
+document.querySelectorAll('.theme').forEach(b => b.onclick = () => {
+  const i = THEMES.findIndex(x => x[0] === (document.documentElement.dataset.theme || ''));
+  setTheme(THEMES[i >= 0 && i < 2 ? i + 1 : 0][0]);
 });
 showTheme();
 addEventListener('keydown', e => { if (e.key === '[' && !e.target.closest('input, textarea') && matchMedia('(min-width: 1100px)').matches) railFold(); });

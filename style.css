@@ -31,7 +31,7 @@
 /* Dark: by the phone (Auto), or chosen with the theme button (data-theme on <html>, kept in localStorage.theme).
    The same tokens twice, because a media query can't be or-ed with a selector: keep the two blocks equal. */
 :root[data-theme="light"] { color-scheme: light; }
-:root[data-theme="dark"] { color-scheme: dark;
+:root[data-theme="dark"], :root[data-theme="lnoc"], :root[data-theme="mnoc"] { color-scheme: dark;
   --ground: #111110; --surface: #1b1b1a; --raised: #282826; --control: #3d3d3a;
   --text: #f0efec; --muted: #a9a8a3; --pencil: #c4c7cc;
   --line: #353533; --box: #d9d8d4; --printed: #464640; --face: #3a3a35; --edge: #24241f; --lit: rgb(255 255 255 / .2); --drop: rgb(0 0 0 / .6);
@@ -48,7 +48,7 @@
   --n1: #7fa8f0; --n2: #4fc1c3; --n3: #5cc47e; --n4: #e8bf3a; --n5: #f08a45; --n6: #ff6f61; --n7: #e98bb8;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
+  :root:not([data-theme]) {
     --ground: #111110; --surface: #1b1b1a; --raised: #282826; --control: #3d3d3a;
     --text: #f0efec; --muted: #a9a8a3; --pencil: #c4c7cc;
     --line: #353533; --box: #d9d8d4; --printed: #464640; --face: #3a3a35; --edge: #24241f; --lit: rgb(255 255 255 / .2); --drop: rgb(0 0 0 / .6);
@@ -65,6 +65,32 @@
     --n1: #7fa8f0; --n2: #4fc1c3; --n3: #5cc47e; --n4: #e8bf3a; --n5: #f08a45; --n6: #ff6f61; --n7: #e98bb8;
   }
 }
+/* Pastels (⋯ → Tema; the whiteboard "Teme: početna i Sudoku"): a ground and the picked row/column in one pastel, the
+   picked cell and its digit in another, own entries in the first one's ink. Light ones sit on the light tokens, the
+   two night ones on the dark; the rest of each is worked out from its ground and ink. */
+:root:is([data-theme="menta"], [data-theme="lavanda"], [data-theme="nebo"], [data-theme="breskva"], [data-theme="bombon"], [data-theme="ruza"]) {
+  color-scheme: light; --pencil: var(--muted); --face: var(--surface);
+  --raised: color-mix(in srgb, var(--ground), var(--text) 7%); --control: color-mix(in srgb, var(--ground), var(--text) 18%);
+  --edge: color-mix(in srgb, var(--ground), var(--text) 25%); }
+:root:is([data-theme="lnoc"], [data-theme="mnoc"]) {
+  --pencil: var(--muted); --face: color-mix(in srgb, var(--surface), var(--text) 10%); --edge: color-mix(in srgb, var(--ground), #000 40%);
+  --raised: color-mix(in srgb, var(--surface), var(--text) 8%); --control: color-mix(in srgb, var(--surface), var(--text) 18%); }
+:root[data-theme="menta"] { --ground: #eef7f2; --surface: #ffffff; --text: #1a2b24; --muted: #5d7268; --hue: #2f8f6b;
+  --area: #dff2e8; --peer: #dff2e8; --focus: #fdd6c0; --same: #ffe7d8; --printed: #e3ece7; --line: #d3e3da; --box: #1a2b24; --primary: #2f8f6b; --on-primary: #ffffff; }
+:root[data-theme="lavanda"] { --ground: #f4f1fa; --surface: #ffffff; --text: #1d1730; --muted: #6a6282; --hue: #6a3fc2;
+  --area: #ece5f8; --peer: #ece5f8; --focus: #fbeaa0; --same: #fdf3c4; --printed: #e7e2f0; --line: #ddd7e9; --box: #1d1730; --primary: #6a3fc2; --on-primary: #ffffff; }
+:root[data-theme="nebo"] { --ground: #eef4fb; --surface: #ffffff; --text: #142338; --muted: #5b6c84; --hue: #3d7fd9;
+  --area: #e2edfa; --peer: #e2edfa; --focus: #f8c9da; --same: #fbe0ea; --printed: #e1e8f1; --line: #d5e0ec; --box: #142338; --primary: #3d7fd9; --on-primary: #ffffff; }
+:root[data-theme="breskva"] { --ground: #fbf1ea; --surface: #fffaf6; --text: #2d1d17; --muted: #7a5f54; --hue: #c0532a;
+  --area: #fde6d9; --peer: #fde6d9; --focus: #c9e4cf; --same: #e0f0e3; --printed: #efe3da; --line: #ecdcd2; --box: #2d1d17; --primary: #c0532a; --on-primary: #ffffff; }
+:root[data-theme="bombon"] { --ground: #f7f4fb; --surface: #ffffff; --text: #1f1b2e; --muted: #66617a; --hue: #5b5bd6;
+  --area: #e3f4ec; --peer: #e3f4ec; --focus: #fdd9c4; --same: #e6dcfa; --printed: #eceaf2; --line: #e0dcea; --box: #1f1b2e; --primary: #f7b6cf; --on-primary: #1f1b2e; }
+:root[data-theme="ruza"] { --ground: #fcf1f4; --surface: #fffafb; --text: #2e1a22; --muted: #7d5f6b; --hue: #c94f7c;
+  --area: #fae3eb; --peer: #fae3eb; --focus: #bfe8d6; --same: #dcf3e9; --printed: #efe2e7; --line: #ead7de; --box: #2e1a22; --primary: #c94f7c; --on-primary: #ffffff; }
+:root[data-theme="lnoc"] { --ground: #1c1a24; --surface: #25222f; --text: #eeeaf6; --muted: #aaa3bd; --hue: #c3b1f5;
+  --area: #2c2839; --peer: #2c2839; --focus: #4a3f6b; --same: #3b3355; --printed: #332f41; --line: #363048; --box: #cfc8e4; --primary: #c3b1f5; --on-primary: #1c1a24; }
+:root[data-theme="mnoc"] { --ground: #141c1a; --surface: #1b2523; --text: #e8f2ee; --muted: #9fb5ad; --hue: #9fe3c8;
+  --area: #1f2e2a; --peer: #1f2e2a; --focus: #5a3d30; --same: #3f2f28; --printed: #273431; --line: #2a3835; --box: #c6dbd3; --primary: #ffc6a8; --on-primary: #2a1a12; }
 [hidden] { display: none !important; }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; touch-action: manipulation;   /* no double-tap zoom (iPhone): quick taps stay taps; pinch still zooms */
@@ -355,8 +381,8 @@ span.hrow { display: flex; align-items: center; }   /* a row that opens nothing 
    suit, a red back. Every card is placed by pas.js (left / top); a dragged one lifts, a hint is outlined. */
 /* the felt under the page; its colours only on the game itself (the rail and the cards over it keep the theme's) */
 body:has(#pas:not([hidden])) { background: radial-gradient(120% 70% at 50% 20%, #2a6b40, #1f5a33 60%) fixed; }
-:root[data-theme="dark"] body:has(#pas:not([hidden])) { background: radial-gradient(120% 70% at 50% 20%, #1a4429, #123620 60%) fixed; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) body:has(#pas:not([hidden])) { background: radial-gradient(120% 70% at 50% 20%, #1a4429, #123620 60%) fixed; } }
+:root:is([data-theme="dark"], [data-theme="lnoc"], [data-theme="mnoc"]) body:has(#pas:not([hidden])) { background: radial-gradient(120% 70% at 50% 20%, #1a4429, #123620 60%) fixed; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) body:has(#pas:not([hidden])) { background: radial-gradient(120% 70% at 50% 20%, #1a4429, #123620 60%) fixed; } }
 #pas { --text: #f3f1ea; --muted: rgb(243 241 234 / .72); --surface: rgb(0 0 0 / .2); --line: rgb(255 255 255 / .16);
   --control: rgb(0 0 0 / .28); --raised: rgb(0 0 0 / .24); --primary: #f3f1ea; --on-primary: #14381f; --hue: #ffd66b; color: var(--text); }
 #pas button { color: var(--text); }
@@ -391,14 +417,14 @@ body:has(#pas:not([hidden])) { background: radial-gradient(120% 70% at 50% 20%, 
    tile dimmed. Picked: warm and lifted; Savjet: gold; tapped blocked: red, what closes it yellow. Only a face
    takes a tap (the edge lets it through to the tile below). Placed by mj.js (left / top / size). */
 body:has(#mj:not([hidden])) { background: #1e4a3c; }
-:root[data-theme="dark"] body:has(#mj:not([hidden])) { background: #12302a; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) body:has(#mj:not([hidden])) { background: #12302a; } }
+:root:is([data-theme="dark"], [data-theme="lnoc"], [data-theme="mnoc"]) body:has(#mj:not([hidden])) { background: #12302a; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) body:has(#mj:not([hidden])) { background: #12302a; } }
 #mj { --text: #f3f1ea; --muted: rgb(243 241 234 / .72); --surface: rgb(0 0 0 / .18); --line: rgb(255 255 255 / .16);
   --control: rgb(0 0 0 / .26); --raised: rgb(0 0 0 / .22); --primary: #f3f1ea; --on-primary: #173d31; --hue: #ffd66b;
   --face: #f6f0e1; --edge-r: #78909c; --edge-b: #546e7a; --sel: #ffe6a0; --dim: rgb(0 0 0 / .16);
   flex: 1; display: flex; flex-direction: column; gap: var(--gap); color: var(--text); }
-:root[data-theme="dark"] #mj { --face: #e3dccb; --edge-r: #5d717b; --edge-b: #43545d; --dim: rgb(0 0 0 / .3); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) #mj { --face: #e3dccb; --edge-r: #5d717b; --edge-b: #43545d; --dim: rgb(0 0 0 / .3); } }
+:root:is([data-theme="dark"], [data-theme="lnoc"], [data-theme="mnoc"]) #mj { --face: #e3dccb; --edge-r: #5d717b; --edge-b: #43545d; --dim: rgb(0 0 0 / .3); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) #mj { --face: #e3dccb; --edge-r: #5d717b; --edge-b: #43545d; --dim: rgb(0 0 0 / .3); } }
 #mj button { color: var(--text); }
 #mjLeft { margin-right: 10px; font-weight: 700; font-variant-numeric: tabular-nums; }
 #mjLeft small { color: var(--muted); font-weight: 600; }
@@ -625,7 +651,14 @@ button:disabled, #file:disabled + label[for="file"].btn { background: var(--rais
 .sheet button > span { display: flex; flex-direction: column; }
 .sheet small { color: var(--muted); font-size: 14px; font-weight: 400; }
 .sheet hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--line); }
-.sw { position: relative; width: 40px; height: 24px; flex: none; border-radius: 999px; background: var(--control); transition: background-color .14s ease-out; }
+/* ⋯ → Tema: a circle per theme, the picked one ringed in ink; a tap switches the whole page at once */
+#themeName { display: flex; align-items: baseline; gap: 8px; margin: 4px 12px 10px; font-weight: 600; }
+#themePick { display: flex; flex-wrap: wrap; gap: 12px; padding: 0 12px 12px; }
+.sheet #themePick button { min-height: 0; width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 50%; }
+#themePick i { width: 40px; height: 40px; border-radius: 50%; outline: 1px solid rgb(0 0 0 / .14); outline-offset: -1px; transition: transform .14s ease-out; }
+#themePick button:active i { transform: scale(.9); }
+#themePick [aria-checked="true"] i { outline: 2px solid var(--text); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { #themePick i { transition: none; } }.sw { position: relative; width: 40px; height: 24px; flex: none; border-radius: 999px; background: var(--control); transition: background-color .14s ease-out; }
 .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--surface);
   transition: transform .14s ease-out; }
 [aria-pressed="true"] > .sw { background: var(--primary); }
