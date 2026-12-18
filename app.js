@@ -97,10 +97,10 @@ const SUN = '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h
 const THEMES = [   // [data-theme, name, icon, ground, ink, picked cell]
   ['', 'Auto', '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor"/>'],
   ['light', 'Svijetla', SUN, '#f4f3f1', '#1d5fbf', '#bfd2f1'], ['dark', 'Tamna', MOON, '#111110', '#7fa8f0', '#284572'],
-  ['menta', 'Menta + breskva', SUN, '#eef7f2', '#1c654f', '#fac4a6'], ['lavanda', 'Lavanda + limun', SUN, '#f4f1fa', '#5e34b3', '#f6d96a'],
-  ['nebo', 'Nebo + ruža', SUN, '#eef4fb', '#22569e', '#f5b6cc'], ['breskva', 'Breskva + kadulja', SUN, '#fbf1ea', '#933a17', '#b0d9ba'],
-  ['bombon', 'Bombon', SUN, '#f7f4fb', '#4545b8', '#fab792'], ['ruza', 'Ruža + menta', SUN, '#fcf1f4', '#993256', '#a6dfc6'],
-  ['lnoc', 'Pastelna noć', MOON, '#1c1a24', '#c9b9f7', '#554781'], ['mnoc', 'Menta noć', MOON, '#141c1a', '#9fe3c8', '#5a3d30']];
+  ['menta', 'Menta + breskva', SUN, '#eef7f2', '#1c654f', '#f9bb98'], ['lavanda', 'Lavanda + limun', SUN, '#f4f1fa', '#5e34b3', '#efc63c'],
+  ['nebo', 'Nebo + ruža', SUN, '#eef4fb', '#1f4f91', '#f4a9c3'], ['breskva', 'Breskva + kadulja', SUN, '#fbf1ea', '#933a17', '#9fd0ab'],
+  ['bombon', 'Bombon', SUN, '#f7f4fb', '#4545b8', '#cbb6f6'], ['ruza', 'Ruža + menta', SUN, '#fcf1f4', '#993256', '#93d7b8'],
+  ['lnoc', 'Pastelna noć', MOON, '#1c1a24', '#c9b9f7', '#55447f'], ['mnoc', 'Menta noć', MOON, '#141c1a', '#9fe3c8', '#6b4535']];
 for (const [t, name, , g, ink, cell] of THEMES) {
   const b = document.createElement('button'), i = document.createElement('i');
   b.role = 'radio'; b.title = b.ariaLabel = name; b.dataset.t = t;
