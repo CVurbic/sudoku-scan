@@ -1402,7 +1402,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await A.click('#dGo');
   await A.waitForFunction(() => window.shared);
   const invite = await A.evaluate(() => window.shared);
-  assert.ok(/\?s=[0-9a-z]+&vs=[a-z0-9]{6}$/.test(invite), 'duel: the invite link ' + invite);
+  assert.ok(/\?s=[0-9a-z]+&vs=L[A-Z0-9]{5}$/.test(invite), 'duel: the invite link ' + invite);
   await B.goto('http://localhost:8768/');
   await B.evaluate(() => localStorage.duelName = 'Ana');
   await B.goto(invite.replace(/^https?:\/\/[^/]+/, 'http://localhost:8768'));
@@ -1447,8 +1447,28 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await A.click('#duelBtn');
   assert.deepStrictEqual(await A.evaluate(() => [...dList.children].map(li => [li.querySelector('.t b').textContent, li.querySelector('.n').textContent, /(\d+) duel/.exec(li.textContent)[1]])),
     [['Marko', '1 : 0', '1'], ['Ana', '1 : 1', '3']], 'duel: the friends list');
+  // The code: typed instead of the link; both make the same sudoku from it.
+  await A.click('#dGo');
+  await A.waitForFunction(() => view === 'duel' && !dLobby.hidden);
+  const code = await A.evaluate(() => dKod.textContent);
+  assert.ok(/^L[ABCDEFGHJKMNPQRSTUVWXYZ2-9]{5}$/.test(code), 'duel: the code ' + code);
+  await B.evaluate(() => duelQuit());
+  await B.click('#duelBtn');
+  assert.deepStrictEqual(await B.evaluate(() => [dJoin.hidden, dHave.hidden]), [true, false], 'duel: the code field is closed');
+  await B.click('#dHave');
+  assert.ok(await B.evaluate(() => !dJoin.hidden && dHave.hidden && dJoinGo.disabled), 'duel: Imam kod opens the field, Pridruži se locked');
+  await B.type('#dCode', 'xk7m2q');
+  assert.deepStrictEqual(await B.evaluate(() => [dCode.value, dSay.textContent, dJoinGo.disabled, dCode.classList.contains('bad')]), ['XK7M2Q', 'Taj kod ne postoji', true, true], 'duel: a wrong code');
+  await B.evaluate(() => { dCode.value = ''; });
+  await B.type('#dCode', code.toLowerCase());
+  assert.deepStrictEqual(await B.evaluate(() => [dSay.textContent, dJoinGo.disabled]), ['Lagano sudoku', false], 'duel: a good code');
+  await B.click('#dJoinGo');
+  await B.waitForFunction(() => view === 'duel' && !dLobby.hidden && duel.start === null);
+  await A.waitForFunction(() => document.getElementById('dFoe').textContent === 'Ana');
+  assert.strictEqual(await A.evaluate(() => duel.givens.join('')), await B.evaluate(() => duel.givens.join('')), 'duel: the same sudoku from the code');
+  assert.strictEqual(await B.evaluate(() => dKod.textContent), code, 'duel: the code in both rooms');
   for (const o of players) await o.ctx.close();
-  console.log('duel: invite link, lobby, countdown, race, reload, winner, logs, rematch, quit');
+  console.log('duel: invite link, code, lobby, countdown, race, reload, winner, logs, rematch, quit');
   }
   await cam.close(); fs.unlinkSync(mjpeg); server.close();
   console.log('ALL OK');

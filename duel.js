@@ -7,7 +7,7 @@
 
 const DUEL_WS = 'wss://fgllmnemukhouwyebfop.supabase.co/realtime/v1/websocket?vsn=1.0.0&apikey=' + LB_KEY;
 let duel = null;   // { duel: code, me, level, round, givens, solution, ready, start, ms, values, notes, elapsed, foe, on }
-let duelSock = null, duelRef = 0, duelLvl = 1, duelSent = '';
+let duelSock = null, duelRef = 0, duelLvl = 1, duelSent = '', duelJoining = false;
 
 const duelName = () => { try { return localStorage.duelName || lbName() || authGet()?.email.split('@')[0] || ''; } catch { return ''; } };
 const duelSave = () => { try { duel ? sessionStorage.sudokuDuel = JSON.stringify(duel) : sessionStorage.removeItem('sudokuDuel'); } catch {} };
@@ -192,6 +192,9 @@ function duelShow() {
   $('dQuit').hidden = phase === 'new';
   $('dScore').hidden = phase !== 'end';
   $('dFriends').hidden = true;
+  $('dOr').hidden = phase !== 'new';
+  $('dHave').hidden = phase !== 'new' || duelJoining;
+  $('dJoin').hidden = phase !== 'new' || !duelJoining;
   if (phase === 'new') duelFriends();
   [...$('dLv').children].forEach((b, i) => b.ariaPressed = String(i === duelLvl));
   $('dGo').textContent = phase === 'new' ? 'Pošalji poziv' : phase === 'end' ? 'Revanš' : duel.ready ? 'Čekamo prijatelja…' : 'Spreman';
@@ -201,6 +204,7 @@ function duelShow() {
   if (phase === 'lobby') {
     const here = duel.foe && Date.now() - duel.foe.seen < 8000;
     $('dTitle').textContent = `Duel · ${LEVELS[duel.level][1]}`;
+    $('dKod').textContent = duel.duel;
     $('dMe').textContent = name;
     $('dFoe').textContent = foe;
     for (const [el, who, ready, there, away] of [[$('dMeS'), name, duel.ready, true, ''], [$('dFoeS'), foe, f?.ready, here, duel.foe ? 'Nema veze' : 'Čekamo…']]) {
@@ -236,12 +240,17 @@ function duelShow() {
 
 const duelLink = () => `${shareLink(duel.givens)}&vs=${duel.duel}`;
 async function duelInvite() {
-  const url = duelLink(), text = `Sudoku duel (${LEVELS[duel.level][1]}): isti sudoku, tko će brže?`;
+  const url = duelLink(), text = `Sudoku duel (${LEVELS[duel.level][1]}): isti sudoku, tko će brže? Kod: ${duel.duel}`;
   if (navigator.share) try { return await navigator.share({ title: 'Sudoku Scan', text, url }); } catch (e) { if (e.name === 'AbortError') return; }
   try { await navigator.clipboard.writeText(url); say('Link je kopiran. Pošalji ga prijatelju.'); }
   catch { say(url, Infinity); }
 }
 const duelId = () => Math.random().toString(36).slice(2, 8).padEnd(6, '0');
+// The code: the level's letter (L, S, T) and 5 characters (no I, L, O, 0, 1) that also seed the sudoku, so
+// whoever types it makes the same one (makeDaily is the dailies' way: the same for everyone).
+const DUEL_CODE = /^[LST][A-Z0-9]{5}$/;
+const duelCode = lvl => 'LST'[lvl] + Array.from({ length: 5 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.random() * 31 | 0]).join('');
+const duelSeed = code => makeDaily('d' + code, 'LST'.indexOf(code[0]));
 
 function duelOpen(code, givens, solution, level) {
   duel = { duel: code, me: duelId(), foe: null };
@@ -256,6 +265,7 @@ function duelJoin(givens, solution, code) {
 }
 function duelQuit() {
   const was = task === duel;
+  duelJoining = false;
   duel = null;
   duelSock?.close();
   duelSock = null;
@@ -276,7 +286,7 @@ $('dGo').onclick = async () => {
   btn.disabled = true;
   btn.textContent = 'Pripremam…';
   await new Promise(r => setTimeout(r, 30));   // let that show before the work (newRandom's way)
-  const lvl = duel ? duel.level : duelLvl, p = makeDaily('d' + Math.random(), lvl);
+  const lvl = duel ? duel.level : duelLvl, code = duel ? null : duelCode(lvl), p = makeDaily('d' + (code || Math.random()), lvl);
   btn.disabled = false;
   if (duel) {   // Revanš: the next round, ready at once
     const was = task === duel;
@@ -286,9 +296,39 @@ $('dGo').onclick = async () => {
     duelSend();
     return duelStep();
   }
-  duelOpen(duelId(), p.givens, p.solution, lvl);
+  duelOpen(code, p.givens, p.solution, lvl);
   duelShow();
   duelInvite();
+};
+$('dHave').onclick = () => { duelJoining = true; duelShow(); $('dCode').focus(); };
+$('dCode').oninput = () => {
+  const el = $('dCode'), c = el.value = el.value.toUpperCase().replace(/[^A-Z0-9]/g, ''), ok = DUEL_CODE.test(c), say = $('dSay');
+  say.textContent = c.length < 6 ? '' : ok ? `${LEVELS['LST'.indexOf(c[0])][1]} sudoku` : 'Taj kod ne postoji';
+  say.className = c.length < 6 ? '' : ok ? 'ok' : 'bad';
+  $('dJoinGo').disabled = !ok;
+  el.classList.remove('bad');
+  el.ariaInvalid = 'false';
+  if (c.length === 6 && !ok) { void el.offsetWidth; el.classList.add('bad'); el.ariaInvalid = 'true'; }   // reflow: the shake plays again
+};
+$('dJoinGo').onclick = async () => {
+  const btn = $('dJoinGo'), code = $('dCode').value;
+  if (!DUEL_CODE.test(code)) return;
+  btn.disabled = true;
+  btn.textContent = 'Pripremam…';
+  await new Promise(r => setTimeout(r, 30));
+  const p = duelSeed(code);
+  btn.textContent = 'Pridruži se';
+  duelJoining = false;
+  duelOpen(code, p.givens, p.solution, 'LST'.indexOf(code[0]));
+  $('dCode').value = $('dSay').textContent = '';
+  duelShow();
+};
+$('dCopy').onclick = async () => {
+  const b = $('dCopy'), l = b.firstElementChild;
+  try { await navigator.clipboard.writeText(duel.duel); } catch { return say(duel.duel, Infinity); }
+  b.classList.add('done');
+  l.textContent = 'Kopirano ✓';
+  setTimeout(() => { l.textContent = 'Kopiraj'; b.classList.remove('done'); }, 1400);
 };
 $('dAlt').onclick = duelInvite;
 $('dQuit').onclick = duelQuit;

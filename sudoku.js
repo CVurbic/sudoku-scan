@@ -1451,7 +1451,7 @@ function openShared() {
   const sols = g && g.length === 81 && g.filter(Boolean).length >= 17 ? solve(g) : [];
   if (sols.length !== 1) { go('menu'); say('Ovaj link ne vodi na ispravan sudoku.', Infinity); return true; }
   const vs = q.get('vs');
-  if (/^[a-z0-9]{6}$/.test(vs)) { duelJoin(g, sols[0], vs); return true; }
+  if (/^[a-z0-9]{6}$/i.test(vs)) { duelJoin(g, sols[0], vs); return true; }
   const key = sols[0].join(''), e = saved().find(x => x.key === key);
   if (task?.solution.join('') === key) { go('game'); if (task.daily && !daily.solvedAt) openDaily(task.level, task.daily); }
   else if (e) openTask(e);

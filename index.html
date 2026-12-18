@@ -430,6 +430,7 @@
   <div class="dcard" id="dLobby" hidden>
     <h2 id="dTitle"></h2>
     <p>Kreće kad ste oboje spremni.</p>
+    <div class="dkod"><span id="dKod"></span><button id="dCopy" aria-label="Kopiraj kod"><span>Kopiraj</span></button></div>
     <div class="dwho"><span class="dav"></span><b id="dMe"></b><small id="dMeS"></small></div>
     <div class="dwho foe"><span class="dav"></span><b id="dFoe"></b><small id="dFoeS"></small></div>
   </div>
@@ -444,6 +445,13 @@
   </div>
   <input id="dName" class="field" maxlength="20" autocomplete="nickname" placeholder="Tvoje ime" aria-label="Tvoje ime u duelu">
   <button id="dGo" class="dbtn main"></button>
+  <div id="dOr" class="dor" aria-hidden="true">ili</div>
+  <button id="dHave" class="dbtn">Imam kod</button>
+  <div id="dJoin" hidden>
+    <input id="dCode" class="field" maxlength="6" placeholder="······" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="Kod duela">
+    <p id="dSay" role="status"></p>
+    <button id="dJoinGo" class="dbtn main" disabled>Pridruži se</button>
+  </div>
   <button id="dAlt" class="dbtn">Pošalji link ponovno</button>
   <button id="dQuit" class="dbtn">Izađi iz duela</button>
   <div class="dcard" id="dFriends" hidden><h3>Tvoji dueli</h3><ul id="dList"></ul></div>
