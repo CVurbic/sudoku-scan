@@ -1467,8 +1467,30 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await A.waitForFunction(() => document.getElementById('dFoe').textContent === 'Ana');
   assert.strictEqual(await A.evaluate(() => duel.givens.join('')), await B.evaluate(() => duel.givens.join('')), 'duel: the same sudoku from the code');
   assert.strictEqual(await B.evaluate(() => dKod.textContent), code, 'duel: the code in both rooms');
+  // Watching: the one who is done sees the other's board live; nothing was sent before that.
+  await A.click('#dGo');
+  await B.click('#dGo');
+  for (const p of [A, B]) await p.waitForFunction(() => view === 'game' && task.duel && count.hidden && !paused, { timeout: 15000 });
+  assert.strictEqual(await B.evaluate(() => duel.foe.values), null, 'duel: no board sent during the race');
+  await fill(A, 5);
+  await fill(B, 81);
+  await B.waitForFunction(() => view === 'duel' && dResult.textContent === 'Prvi na cilju!', { timeout: 10000 });
+  await B.waitForFunction(() => !dWatch.hidden);
+  await B.click('#dWatch');
+  assert.deepStrictEqual(await B.evaluate(() => [dWatchCard.hidden, dEnd.hidden, dGo.hidden, dWBack.hidden, dWN.textContent.startsWith('5 od '), dWLive.textContent]), [false, true, true, false, true, 'Uživo'], 'duel: the watch screen');
+  const cells = p => p.evaluate(() => [...dWGrid.children].map(e => e.textContent).join(''));
+  const mine = p => p.evaluate(() => [...inputs].map(x => x.value || '').join(''));
+  assert.strictEqual(await cells(B), await mine(A), 'duel: the watched board is the friend\'s');
+  await fill(A, 3);
+  await B.waitForFunction(() => dWN.textContent.startsWith('8 od '));
+  assert.strictEqual(await cells(B), await mine(A), 'duel: the watched board follows');
+  await B.click('#dWBack');
+  assert.deepStrictEqual(await B.evaluate(() => [dEnd.hidden, dGo.hidden, dWatchCard.hidden, dWatch.hidden]), [false, false, true, false], 'duel: back to the result');
+  await B.click('#dWatch');
+  await fill(A, 81);
+  await B.waitForFunction(() => view === 'duel' && dWatchCard.hidden && !dEnd.hidden && dResult.textContent === 'Pobjeda!', { timeout: 10000 });
   for (const o of players) await o.ctx.close();
-  console.log('duel: invite link, code, lobby, countdown, race, reload, winner, logs, rematch, quit');
+  console.log('duel: invite link, code, watch, lobby, countdown, race, reload, winner, logs, rematch, quit');
   }
   await cam.close(); fs.unlinkSync(mjpeg); server.close();
   console.log('ALL OK');

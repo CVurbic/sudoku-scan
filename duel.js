@@ -7,7 +7,7 @@
 
 const DUEL_WS = 'wss://fgllmnemukhouwyebfop.supabase.co/realtime/v1/websocket?vsn=1.0.0&apikey=' + LB_KEY;
 let duel = null;   // { duel: code, me, level, round, givens, solution, ready, start, ms, values, notes, elapsed, foe, on }
-let duelSock = null, duelRef = 0, duelLvl = 1, duelSent = '', duelJoining = false;
+let duelSock = null, duelRef = 0, duelLvl = 1, duelSent = '', duelJoining = false, duelWatching = false, duelWPrev = '';
 
 const duelName = () => { try { return localStorage.duelName || lbName() || authGet()?.email.split('@')[0] || ''; } catch { return ''; } };
 const duelSave = () => { try { duel ? sessionStorage.sudokuDuel = JSON.stringify(duel) : sessionStorage.removeItem('sudokuDuel'); } catch {} };
@@ -22,7 +22,8 @@ function duelPush(topic, event, payload) {
 function duelSend() {
   if (!duel) return;
   duelPush('realtime:duel-' + duel.duel, 'broadcast', { type: 'broadcast', event: 's', payload: { id: duel.me, name: duelName(), level: duel.level,
-    round: duel.round, givens: duel.givens.join(''), ready: duel.ready, filled: duelFilled(), ms: duel.ms } });
+    round: duel.round, givens: duel.givens.join(''), ready: duel.ready, filled: duelFilled(), ms: duel.ms,
+    values: duelFoe()?.ms && !duel.ms ? duel.values : undefined } });   // only once the friend is done: they may watch
 }
 function duelConnect() {
   duelSock?.close();
@@ -34,6 +35,7 @@ function duelConnect() {
 
 // A round's clean slate.
 function duelRound(givens, solution, level, round) {
+  duelWatching = false;
   Object.assign(duel, { givens, solution, level, round, ready: false, start: null, ms: null, values: '0'.repeat(81), notes: [], elapsed: 0 });
   duelSent = '';
 }
@@ -42,7 +44,7 @@ function duelRound(givens, solution, level, round) {
 function duelHear(m) {
   if (!duel || typeof m?.id !== 'string' || m.id === duel.me || !Number.isInteger(m.round) || !/^\d{81}$/.test(m.givens) || ![0, 1, 2].includes(m.level)) return;
   if (duel.foe && m.id !== duel.foe.id && Date.now() - duel.foe.seen < 10000) return;   // a third one with the link
-  const fresh = !duel.foe;
+  const fresh = !duel.foe, wasDone = !!duel.foe?.ms;
   // A rematch: the higher round wins; both pressed at once: the lower id's sudoku.
   if (m.round > duel.round || (m.round === duel.round && !duel.start && m.givens !== duel.givens.join('') && m.id < duel.me)) {
     const g = [...m.givens].map(Number), sols = solve(g, 2);
@@ -52,12 +54,13 @@ function duelHear(m) {
     if (was) { clearBoard(); loadSaved(); if (view === 'game') go('duel'); }   // the last round's board goes
   }
   duel.foe = { id: m.id, name: String(m.name || '').slice(0, 20), round: m.round, ready: m.ready === true,
-    filled: Math.min(81, Math.max(0, m.filled | 0)), ms: Number.isFinite(m.ms) && m.ms > 0 ? m.ms : null, seen: Date.now(), told: duel.foe?.told };
+    filled: Math.min(81, Math.max(0, m.filled | 0)), ms: Number.isFinite(m.ms) && m.ms > 0 ? m.ms : null, seen: Date.now(), told: duel.foe?.told,
+    values: /^\d{81}$/.test(m.values) ? m.values : null };
   if (duel.foe.ms && duel.start && !duel.ms && m.round === duel.round && duel.foe.told !== m.round) {
     duel.foe.told = m.round;
     say(`*${duelFoeName()}*: riješeno za ${clock(duel.foe.ms)}. Dovrši i ti!`);
   }
-  if (fresh) duelSend();   // answer at once, not in 3 s
+  if (fresh || (duel.foe.ms && !wasDone)) duelSend();   // answer at once, not in 3 s (and show the board to a finished friend)
   duelStep();
 }
 
@@ -151,7 +154,7 @@ function duelTick() {
 // Saved (saveState) from the board: keep it and tell the friend when it changed something they see.
 function duelChanged() {
   duelSave();
-  const sig = `${duelFilled()} ${duel.ms}`;
+  const sig = `${duel.values} ${duel.ms}`;   // the board, not the count: a digit changed for another is seen too
   if (sig !== duelSent) { duelSent = sig; duelSend(); duelShow(); }
 }
 
@@ -177,6 +180,36 @@ function duelRace() {
   }
 }
 
+// Watching the friend (once I am done, they still play): the board of their digits, live. A cell's digit
+// that appears flashes (CSS .new); no notes, nothing judged. The clock is mine (we started together).
+const dWCells = [...Array(81)].map(() => document.createElement('i'));
+$('dWGrid').append(...dWCells);
+function duelWatchShow(canWatch, watching, f) {
+  $('dWatch').hidden = !canWatch;
+  $('dWatchCard').hidden = $('dWBack').hidden = !watching;
+  for (const id of ['dEnd', 'dScore', 'dGo', 'dQuit', 'dName']) if (watching) $(id).hidden = true;
+  if (!watching) return void (duelWPrev = '');
+  const blanks = duelBlanks(), n = [...f.values].filter((v, i) => v !== '0' && !duel.givens[i]).length, here = Date.now() - f.seen < 8000;
+  $('dWFoe').textContent = duelFoeName();
+  $('dWAv').textContent = duelFoeName()[0].toUpperCase();
+  $('dWN').textContent = `${n} od ${blanks} polja`;
+  $('dWLive').textContent = here ? 'Uživo' : 'Nema veze';
+  $('dWLive').classList.toggle('off', !here);
+  $('dWatchCard').classList.toggle('off', !here);
+  $('dWClock').textContent = clock(Math.max(0, Date.now() - duel.start));
+  $('dWFill').style.transform = `scaleX(${n / blanks})`;
+  $('dWGrid').ariaLabel = `Ploča: ${duelFoeName()}, ${n} od ${blanks} polja`;
+  if (!duelWPrev) dWCells.forEach(el => { el.textContent = ''; el.className = ''; });   // a new look: nothing flashes
+  dWCells.forEach((el, i) => {
+    const t = duel.givens[i] ? String(duel.givens[i]) : f.values[i] === '0' ? '' : f.values[i];
+    if (el.textContent === t) return;
+    el.textContent = t;
+    el.className = duel.givens[i] ? 'g' : '';
+    if (t && duelWPrev && !duel.givens[i]) { void el.offsetWidth; el.classList.add('new'); }   // className reset above restarts the flash
+  });
+  duelWPrev = f.values;
+}
+
 // The duel's screen (invite, waiting room, result) and its row in the Sudoku menu.
 function duelShow() {
   duelRace();
@@ -192,6 +225,10 @@ function duelShow() {
   $('dQuit').hidden = phase === 'new';
   $('dScore').hidden = phase !== 'end';
   $('dFriends').hidden = true;
+  $('dGo').hidden = false;
+  const f0 = duel && duelFoe(), watching = phase === 'end' && duelWatching && !!f0 && !f0.ms;
+  duelWatchShow(phase === 'end' && !watching && !!f0 && !f0.ms && !!f0.values, watching, f0);
+  if (watching) return;
   $('dOr').hidden = phase !== 'new';
   $('dHave').hidden = phase !== 'new' || duelJoining;
   $('dJoin').hidden = phase !== 'new' || !duelJoining;
@@ -265,7 +302,7 @@ function duelJoin(givens, solution, code) {
 }
 function duelQuit() {
   const was = task === duel;
-  duelJoining = false;
+  duelJoining = duelWatching = false;
   duel = null;
   duelSock?.close();
   duelSock = null;
@@ -331,6 +368,8 @@ $('dCopy').onclick = async () => {
   setTimeout(() => { l.textContent = 'Kopiraj'; b.classList.remove('done'); }, 1400);
 };
 $('dAlt').onclick = duelInvite;
+$('dWatch').onclick = () => { duelWatching = true; duelShow(); };
+$('dWBack').onclick = () => { duelWatching = false; duelShow(); };
 $('dQuit').onclick = duelQuit;
 
 setInterval(duelTick, 200);

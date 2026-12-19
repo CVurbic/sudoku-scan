@@ -1300,6 +1300,29 @@ canvas { max-width: 100%; }
 #dCopy.done span { animation: dblur 200ms ease; }
 @keyframes dblur { from { opacity: .3; filter: blur(2px); } }
 @media (prefers-reduced-motion: reduce) { #dJoin, #dCode.bad, #dCopy.done span { animation: none; } }
+/* Watching the friend: their board, read-only, live (duelWatchShow). */
+.dwatch { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.dwt { flex: 1; min-width: 0; line-height: 1.25; }
+.dwt b, .dwt small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dwt small { color: var(--muted); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.dlive { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 99px; background: var(--hint-bg); font-size: 12px; font-weight: 700; }
+.dlive::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--hard); animation: dpulse 1.6s ease-in-out infinite; }
+.dlive.off::before { animation: none; background: var(--muted); }
+@keyframes dpulse { 50% { opacity: .25; } }
+.dclock { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+#dWGrid { display: grid; grid-template-columns: repeat(9, 1fr); aspect-ratio: 1; border: 2px solid var(--box); border-radius: 4px; overflow: hidden; background: var(--surface); container-type: inline-size; }
+#dWGrid i { display: grid; place-items: center; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); color: var(--hard); font-size: 6.4cqi; font-style: normal; line-height: 1; font-variant-numeric: tabular-nums; }
+#dWGrid i.g { background: var(--printed); color: var(--text); font-weight: 700; }
+#dWGrid i.new { animation: dpop 420ms cubic-bezier(.23, 1, .32, 1); }
+@keyframes dpop { from { background: var(--hint-bg); transform: scale(1.18); } }
+#dWGrid i:nth-child(9n) { border-right: 0; }
+#dWGrid i:nth-child(n+73) { border-bottom: 0; }
+#dWGrid i:nth-child(9n+3), #dWGrid i:nth-child(9n+6) { border-right: 2px solid var(--box); }
+#dWGrid i:nth-child(n+19):nth-child(-n+27), #dWGrid i:nth-child(n+46):nth-child(-n+54) { border-bottom: 2px solid var(--box); }
+#dWatchCard.off #dWGrid { opacity: .6; }
+.dtrack { height: 8px; margin-top: 12px; border-radius: 4px; background: var(--control); overflow: hidden; }
+#dWFill { height: 100%; background: var(--hard); transform-origin: left; transition: transform 250ms cubic-bezier(.23, 1, .32, 1); }
+@media (prefers-reduced-motion: reduce) { #dWGrid i.new, .dlive::before { animation: none; } #dWFill { transition: none; } }
 #dTimes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 #dTimes div { padding: 14px; border-radius: 10px; background: var(--raised); text-align: center; }
 #dTimes div.win { background: var(--hint-bg); }
