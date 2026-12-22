@@ -1416,6 +1416,14 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   assert.strictEqual(await A.evaluate(() => task.givens.join('')), await B.evaluate(() => task.givens.join('')), 'duel: the same sudoku');
   const fill = (p, n) => p.evaluate(n => { let left = n; for (let i = 0; i < 81 && left; i++) if (!task.givens[i] && !inputs[i].value) { pick(i); setCell(task.solution[i]); left--; } }, n);
   await fill(B, 5);
+  // Očisti ploču: the second tap empties the board.
+  const typed = () => B.evaluate(() => [clearBtn.hidden, clearBtn.textContent, inputs.filter((x, i) => x.value && !task.givens[i]).length]);
+  await B.click('#clearBtn');
+  assert.deepStrictEqual(await typed(), [false, 'Sigurno?', 5], 'duel: clear asks first');
+  await B.click('#clearBtn');
+  assert.deepStrictEqual(await typed(), [false, 'Očisti ploču', 0], 'duel: board cleared');
+  await A.waitForFunction(() => /^0\//.test(race.children[1].querySelector('b').textContent));
+  await fill(B, 5);
   await A.waitForFunction(() => /^5\//.test(race.children[1].querySelector('b').textContent));
   await B.reload();
   await B.waitForFunction(() => view === 'game' && task.duel && inputs.filter((x, i) => x.value && !task.givens[i]).length === 5);
@@ -1499,7 +1507,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await fill(A, 81);
   await B.waitForFunction(() => view === 'duel' && dWatchCard.hidden && !dEnd.hidden && dResult.textContent === 'Pobjeda!', { timeout: 10000 });
   for (const o of players) await o.ctx.close();
-  console.log('duel: invite link, code, watch, notes, picked digit, hundredths, lobby, countdown, race, reload, winner, logs, rematch, quit');
+  console.log('duel: invite link, code, watch, notes, picked digit, clear board, hundredths, lobby, countdown, race, reload, winner, logs, rematch, quit');
   }
   await cam.close(); fs.unlinkSync(mjpeg); server.close();
   console.log('ALL OK');

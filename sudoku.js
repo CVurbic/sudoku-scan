@@ -281,6 +281,7 @@ function showTask() {
   $('paperBtn').hidden = alone || !!task.random;   // a scanned sudoku's paper
   $('undoBtn').hidden = $('padNotes').hidden = $('keysNotes').hidden = $('keysUndo').hidden = !task;
   $('moreBtn').hidden = !task || !!task.duel;
+  $('clearBtn').hidden = !task?.duel;   // the duel has no ⋯, so its "Počni ispočetka" is here
   $('padKind').hidden = $('setTask').hidden = !!task;
   $('timer').hidden = !solo() && !task?.random;
   $('pauseBtn').hidden = $('timer').hidden || !!task.duel || !!state().solvedAt;   // ‖: any game with a clock, till solved
@@ -691,6 +692,20 @@ $('restartBtn').onclick = () => {
   notes = notes.map(() => []);
   undo = [];
   markConflicts();
+};
+
+// The duel's: under the clock, so no dialog, but a second tap within 3 s (there is no undoing it).
+let clearAsk = 0;
+const clearArm = on => {
+  clearTimeout(clearAsk);
+  clearAsk = on ? setTimeout(() => clearArm(false), 3000) : 0;
+  $('clearBtn').lastElementChild.textContent = on ? 'Sigurno?' : 'Očisti ploču';
+};
+$('clearBtn').onclick = () => {
+  if (!task?.duel || task.ms || paused) return;
+  const sure = !!clearAsk;
+  clearArm(!sure);
+  if (sure) $('restartBtn').onclick();
 };
 
 // The puzzle at a glance (an SVG, so sharp and in the theme's colours): printed digits as dark squares,
