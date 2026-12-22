@@ -1484,13 +1484,17 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await fill(A, 3);
   await B.waitForFunction(() => dWN.textContent.startsWith('8 od '));
   assert.strictEqual(await cells(B), await mine(A), 'duel: the watched board follows');
+  // Their pencil notes are watched too.
+  const noted = await A.evaluate(() => { const k = [...inputs].findIndex((x, i) => !x.value && !task.givens[i]); noting = true; pick(k); setCell(1); setCell(9); noting = false; pick(null); return k; });
+  await B.waitForFunction(k => dWGrid.children[k].className === 'n' && dWGrid.children[k].textContent === '19', {}, noted);
+  assert.match(await B.evaluate(() => dWClock.textContent), /^\d+:\d\d,\d\d$/, 'duel: the clock in hundredths');
   await B.click('#dWBack');
   assert.deepStrictEqual(await B.evaluate(() => [dEnd.hidden, dGo.hidden, dWatchCard.hidden, dWatch.hidden]), [false, false, true, false], 'duel: back to the result');
   await B.click('#dWatch');
   await fill(A, 81);
   await B.waitForFunction(() => view === 'duel' && dWatchCard.hidden && !dEnd.hidden && dResult.textContent === 'Pobjeda!', { timeout: 10000 });
   for (const o of players) await o.ctx.close();
-  console.log('duel: invite link, code, watch, lobby, countdown, race, reload, winner, logs, rematch, quit');
+  console.log('duel: invite link, code, watch, notes, hundredths, lobby, countdown, race, reload, winner, logs, rematch, quit');
   }
   await cam.close(); fs.unlinkSync(mjpeg); server.close();
   console.log('ALL OK');

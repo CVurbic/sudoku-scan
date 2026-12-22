@@ -284,7 +284,7 @@ function showTask() {
   $('padKind').hidden = $('setTask').hidden = !!task;
   $('timer').hidden = !solo() && !task?.random;
   $('pauseBtn').hidden = $('timer').hidden || !!task.duel || !!state().solvedAt;   // ‖: any game with a clock, till solved
-  if (!$('timer').hidden) $('timer').textContent = clock(state().elapsed);
+  if (!$('timer').hidden) $('timer').textContent = (task.duel ? duelClock : clock)(state().elapsed);
   if (task) diffPill($('diff'), saved().find(e => e.key === task.solution.join(''))?.diff ?? difficulty(task.givens, task.solution));
   else $('diff').hidden = true;
   duelRace();

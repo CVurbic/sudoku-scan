@@ -15,6 +15,8 @@ const duelFilled = () => [...duel.values].filter((v, i) => v !== '0' && !duel.gi
 const duelBlanks = () => duel.givens.filter(d => !d).length;
 const duelFoe = () => duel.foe?.round === duel.round ? duel.foe : null;   // the friend, in this round
 const duelFoeName = () => duel.foe?.name || 'Prijatelj';
+// A duel is timed to the hundredth.
+const duelClock = ms => `${clock(ms)},${String(Math.floor(ms / 10) % 100).padStart(2, '0')}`;
 
 function duelPush(topic, event, payload) {
   if (duelSock?.readyState === 1) duelSock.send(JSON.stringify({ topic, event, payload, ref: String(++duelRef) }));
@@ -23,7 +25,8 @@ function duelSend() {
   if (!duel) return;
   duelPush('realtime:duel-' + duel.duel, 'broadcast', { type: 'broadcast', event: 's', payload: { id: duel.me, name: duelName(), level: duel.level,
     round: duel.round, givens: duel.givens.join(''), ready: duel.ready, filled: duelFilled(), ms: duel.ms,
-    values: duelFoe()?.ms && !duel.ms ? duel.values : undefined } });   // only once the friend is done: they may watch
+    values: duelFoe()?.ms && !duel.ms ? duel.values : undefined,
+    notes: duelFoe()?.ms && !duel.ms ? duel.notes : undefined } });   // only once the friend is done: they may watch
 }
 function duelConnect() {
   duelSock?.close();
@@ -55,10 +58,11 @@ function duelHear(m) {
   }
   duel.foe = { id: m.id, name: String(m.name || '').slice(0, 20), round: m.round, ready: m.ready === true,
     filled: Math.min(81, Math.max(0, m.filled | 0)), ms: Number.isFinite(m.ms) && m.ms > 0 ? m.ms : null, seen: Date.now(), told: duel.foe?.told,
-    values: /^\d{81}$/.test(m.values) ? m.values : null };
+    values: /^\d{81}$/.test(m.values) ? m.values : null,
+    notes: Array.isArray(m.notes) && m.notes.length === 81 && m.notes.every(n => typeof n === 'string' && /^[1-9]{0,9}$/.test(n)) ? m.notes : null };
   if (duel.foe.ms && duel.start && !duel.ms && m.round === duel.round && duel.foe.told !== m.round) {
     duel.foe.told = m.round;
-    say(`*${duelFoeName()}*: riješeno za ${clock(duel.foe.ms)}. Dovrši i ti!`);
+    say(`*${duelFoeName()}*: riješeno za ${duelClock(duel.foe.ms)}. Dovrši i ti!`);
   }
   if (fresh || (duel.foe.ms && !wasDone)) duelSend();   // answer at once, not in 3 s (and show the board to a finished friend)
   duelStep();
@@ -147,20 +151,20 @@ function duelTick() {
     $('game').classList.remove('veiled');
   }
   if (!duel.ms) duel.elapsed = Math.max(0, -left);
-  if (task === duel) $('timer').textContent = clock(duel.ms ?? duel.elapsed);
+  if (task === duel) $('timer').textContent = duelClock(duel.ms ?? duel.elapsed);
   duelShow();
 }
 
 // Saved (saveState) from the board: keep it and tell the friend when it changed something they see.
 function duelChanged() {
   duelSave();
-  const sig = `${duel.values} ${duel.ms}`;   // the board, not the count: a digit changed for another is seen too
+  const sig = `${duel.values} ${duel.ms} ${duel.notes}`;   // the board, not the count: a digit changed for another is seen too
   if (sig !== duelSent) { duelSent = sig; duelSend(); duelShow(); }
 }
 
 // checkSolved on the duel's board.
 function duelSolved() {
-  duel.ms = duel.elapsed = Math.max(1, Date.now() - duel.start);
+  duel.ms = duel.elapsed = Math.max(10, Math.floor((Date.now() - duel.start) / 10) * 10);   // to the hundredth, as shown
   duelChanged();
   duelStep();
   const wait = ripple(inputs.map((_, i) => i), 0, 32);
@@ -175,13 +179,13 @@ function duelRace() {
   for (const [lane, name, filled, ms] of [[$('race').children[0], duelName() || 'Ti', duelFilled(), duel.ms], [$('race').children[1], duelFoeName(), f?.filled ?? 0, f?.ms]]) {
     lane.querySelector('.dav').textContent = name[0].toUpperCase();
     lane.querySelector('.run').style.transform = `translateX(${(ms ? 1 : Math.min(1, filled / all)) * 100}%)`;
-    lane.querySelector('b').textContent = ms ? clock(ms) : `${filled}/${all}`;
-    lane.ariaLabel = `${name}: ${ms ? 'riješeno za ' + clock(ms) : `${filled} od ${all}`}`;
+    lane.querySelector('b').textContent = ms ? duelClock(ms) : `${filled}/${all}`;
+    lane.ariaLabel = `${name}: ${ms ? 'riješeno za ' + duelClock(ms) : `${filled} od ${all}`}`;
   }
 }
 
 // Watching the friend (once I am done, they still play): the board of their digits, live. A cell's digit
-// that appears flashes (CSS .new); no notes, nothing judged. The clock is mine (we started together).
+// that appears flashes (CSS .new), their notes too; nothing judged. The clock is mine (we started together).
 const dWCells = [...Array(81)].map(() => document.createElement('i'));
 $('dWGrid').append(...dWCells);
 function duelWatchShow(canWatch, watching, f) {
@@ -192,19 +196,22 @@ function duelWatchShow(canWatch, watching, f) {
   const blanks = duelBlanks(), n = [...f.values].filter((v, i) => v !== '0' && !duel.givens[i]).length, here = Date.now() - f.seen < 8000;
   $('dWFoe').textContent = duelFoeName();
   $('dWAv').textContent = duelFoeName()[0].toUpperCase();
-  $('dWN').textContent = `${n} od ${blanks} polja`;
+  $('dWN').textContent = `${n} od ${blanks}`;
   $('dWLive').textContent = here ? 'Uživo' : 'Nema veze';
   $('dWLive').classList.toggle('off', !here);
   $('dWatchCard').classList.toggle('off', !here);
-  $('dWClock').textContent = clock(Math.max(0, Date.now() - duel.start));
+  $('dWClock').textContent = duelClock(Math.max(0, Date.now() - duel.start));
   $('dWFill').style.transform = `scaleX(${n / blanks})`;
   $('dWGrid').ariaLabel = `Ploča: ${duelFoeName()}, ${n} od ${blanks} polja`;
-  if (!duelWPrev) dWCells.forEach(el => { el.textContent = ''; el.className = ''; });   // a new look: nothing flashes
+  if (!duelWPrev) dWCells.forEach(el => { el.textContent = ''; el.className = ''; delete el.dataset.v; });   // a new look: nothing flashes
   dWCells.forEach((el, i) => {
     const t = duel.givens[i] ? String(duel.givens[i]) : f.values[i] === '0' ? '' : f.values[i];
-    if (el.textContent === t) return;
+    const n = t ? '' : f.notes?.[i] || '', key = t || 'n' + n;
+    if (el.dataset.v === key) return;
+    el.dataset.v = key;
     el.textContent = t;
-    el.className = duel.givens[i] ? 'g' : '';
+    el.className = duel.givens[i] ? 'g' : n ? 'n' : '';
+    if (n) el.replaceChildren(...[...'123456789'].map(d => Object.assign(document.createElement('span'), { textContent: n.includes(d) ? d : '' })));
     if (t && duelWPrev && !duel.givens[i]) { void el.offsetWidth; el.classList.add('new'); }   // className reset above restarts the flash
   });
   duelWPrev = f.values;
@@ -228,10 +235,10 @@ function duelShow() {
   $('dGo').hidden = false;
   const f0 = duel && duelFoe(), watching = phase === 'end' && duelWatching && !!f0 && !f0.ms;
   duelWatchShow(phase === 'end' && !watching && !!f0 && !f0.ms && !!f0.values, watching, f0);
-  if (watching) return;
   $('dOr').hidden = phase !== 'new';
   $('dHave').hidden = phase !== 'new' || duelJoining;
   $('dJoin').hidden = phase !== 'new' || !duelJoining;
+  if (watching) return;
   if (phase === 'new') duelFriends();
   [...$('dLv').children].forEach((b, i) => b.ariaPressed = String(i === duelLvl));
   $('dGo').textContent = phase === 'new' ? 'Pošalji poziv' : phase === 'end' ? 'Revanš' : duel.ready ? 'Čekamo prijatelja…' : 'Spreman';
@@ -254,14 +261,14 @@ function duelShow() {
   const his = f?.ms, won = !his || duel.ms < his, tie = his === duel.ms;
   $('dResult').textContent = !his ? 'Prvi na cilju!' : tie ? 'Izjednačeno' : won ? 'Pobjeda!' : `${foe}: brže`;
   $('dResultSub').textContent = !his ? `${foe} još rješava: ${f?.filled ?? 0} od ${duelBlanks()}.`
-    : `Razlika ${(Math.abs(his - duel.ms) / 1000).toFixed(1).replace('.', ',')} s.`;
+    : `Razlika ${(Math.abs(his - duel.ms) / 1000).toFixed(2).replace('.', ',')} s.`;
   const [a, b] = $('dTimes').children;
   a.className = won && !tie ? 'win' : '';
   b.className = !won && !tie ? 'win' : '';
   a.firstElementChild.textContent = name;
-  a.lastElementChild.textContent = clock(duel.ms);
+  a.lastElementChild.textContent = duelClock(duel.ms);
   b.firstElementChild.textContent = foe;
-  b.lastElementChild.textContent = his ? clock(his) : '…';
+  b.lastElementChild.textContent = his ? duelClock(his) : '…';
   const s = duelStats().find(x => x.name.toLowerCase() === foe.toLowerCase());
   $('dScore').hidden = !s;
   if (!s) return;
@@ -373,6 +380,12 @@ $('dWBack').onclick = () => { duelWatching = false; duelShow(); };
 $('dQuit').onclick = duelQuit;
 
 setInterval(duelTick, 200);
+// The hundredths run: only the clock on show, between the ticks.
+setInterval(() => {
+  if (!duel?.start || duel.ms || Date.now() < duel.start) return;
+  const el = view === 'game' && task === duel ? $('timer') : view === 'duel' && duelWatching ? $('dWClock') : null;
+  if (el) el.textContent = duelClock(Date.now() - duel.start);
+}, 47);
 setInterval(duelSend, 3000);
 setInterval(() => duelPush('phoenix', 'heartbeat', {}), 25000);
 // Back after a reload: the duel, and the screen it was on.

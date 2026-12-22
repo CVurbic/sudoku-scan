@@ -1309,9 +1309,12 @@ canvas { max-width: 100%; }
 .dlive::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--hard); animation: dpulse 1.6s ease-in-out infinite; }
 .dlive.off::before { animation: none; background: var(--muted); }
 @keyframes dpulse { 50% { opacity: .25; } }
-.dclock { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
-#dWGrid { display: grid; grid-template-columns: repeat(9, 1fr); aspect-ratio: 1; border: 2px solid var(--box); border-radius: 4px; overflow: hidden; background: var(--surface); container-type: inline-size; }
+.dclock { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+#dWGrid { display: grid; grid-template-columns: repeat(9, 1fr); grid-template-rows: repeat(9, 1fr); aspect-ratio: 1; border: 2px solid var(--box); border-radius: 4px; overflow: hidden; background: var(--surface); container-type: inline-size; }
 #dWGrid i { display: grid; place-items: center; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); color: var(--hard); font-size: 6.4cqi; font-style: normal; line-height: 1; font-variant-numeric: tabular-nums; }
+#dWGrid i { min-height: 0; overflow: hidden; }
+#dWGrid i.n { grid-template: repeat(3, 1fr) / repeat(3, 1fr); place-items: stretch; color: var(--pencil); font-size: 2.9cqi; }
+#dWGrid i.n span { display: grid; place-items: center; min-height: 0; }
 #dWGrid i.g { background: var(--printed); color: var(--text); font-weight: 700; }
 #dWGrid i.new { animation: dpop 420ms cubic-bezier(.23, 1, .32, 1); }
 @keyframes dpop { from { background: var(--hint-bg); transform: scale(1.18); } }
@@ -1323,11 +1326,11 @@ canvas { max-width: 100%; }
 .dtrack { height: 8px; margin-top: 12px; border-radius: 4px; background: var(--control); overflow: hidden; }
 #dWFill { height: 100%; background: var(--hard); transform-origin: left; transition: transform 250ms cubic-bezier(.23, 1, .32, 1); }
 @media (prefers-reduced-motion: reduce) { #dWGrid i.new, .dlive::before { animation: none; } #dWFill { transition: none; } }
-#dTimes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#dTimes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 #dTimes div { padding: 14px; border-radius: 10px; background: var(--raised); text-align: center; }
 #dTimes div.win { background: var(--hint-bg); }
 #dTimes span { display: block; overflow: hidden; color: var(--muted); font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-#dTimes b { font-size: 30px; font-variant-numeric: tabular-nums; }
+#dTimes b { font-size: clamp(20px, 6.4vw, 30px); font-variant-numeric: tabular-nums; }
 .dbtn { min-height: 52px; }
 .dbtn.main { border-color: var(--primary); background: var(--primary); color: var(--on-primary); }
 .dcard h3 { margin: 0 0 6px; font-size: 16px; }
@@ -1343,7 +1346,7 @@ canvas { max-width: 100%; }
 #dList .t small { color: var(--muted); }
 #dList .n { font-variant-numeric: tabular-nums; }
 #race { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 12px; background: var(--surface); }
-#race .lane { display: grid; grid-template-columns: 1fr 48px; gap: 10px; align-items: center; }
+#race .lane { display: grid; grid-template-columns: 1fr 64px; gap: 10px; align-items: center; }
 #race .road { position: relative; height: 30px; margin-right: 34px; border-bottom: 2px dashed var(--line); }
 #race .road::after { content: ""; position: absolute; top: 3px; bottom: 3px; right: -34px; width: 6px; background: repeating-linear-gradient(var(--box) 0 5px, transparent 5px 10px); }
 #race .run { position: absolute; inset: 0; transition: transform 300ms cubic-bezier(.23, 1, .32, 1); }
