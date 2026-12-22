@@ -1310,27 +1310,34 @@ canvas { max-width: 100%; }
 .dlive.off::before { animation: none; background: var(--muted); }
 @keyframes dpulse { 50% { opacity: .25; } }
 .dclock { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
-#dWGrid { display: grid; grid-template-columns: repeat(9, 1fr); grid-template-rows: repeat(9, 1fr); aspect-ratio: 1; border: 2px solid var(--box); border-radius: 4px; overflow: hidden; background: var(--surface); container-type: inline-size; }
-#dWGrid i { display: grid; place-items: center; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); color: var(--hard); font-size: 6.4cqi; font-style: normal; line-height: 1; font-variant-numeric: tabular-nums; }
-#dWGrid i { min-height: 0; overflow: hidden; }
-#dWGrid i.n { grid-template: repeat(3, 1fr) / repeat(3, 1fr); place-items: stretch; color: var(--pencil); font-size: 2.9cqi; }
-#dWGrid i.n span { display: grid; place-items: center; min-height: 0; }
-#dWGrid i.g { background: var(--printed); color: var(--text); font-weight: 700; }
-#dWGrid i.new { animation: dpop 420ms cubic-bezier(.23, 1, .32, 1); }
+.dboard { display: grid; grid-template-columns: repeat(9, 1fr); grid-template-rows: repeat(9, 1fr); aspect-ratio: 1; border: 2px solid var(--box); border-radius: 4px; overflow: hidden; background: var(--surface); container-type: inline-size; }
+.dboard i { display: grid; place-items: center; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); color: var(--hard); font-size: 6.4cqi; font-style: normal; line-height: 1; font-variant-numeric: tabular-nums; }
+.dboard i { min-height: 0; overflow: hidden; }
+.dboard i.n { grid-template: repeat(3, 1fr) / repeat(3, 1fr); place-items: stretch; color: var(--pencil); font-size: 2.9cqi; }
+.dboard i.n span { display: grid; place-items: center; min-height: 0; }
+.dboard i.g { background: var(--printed); color: var(--text); font-weight: 700; }
+.dboard i.new { animation: dpop 420ms cubic-bezier(.23, 1, .32, 1); }
 @keyframes dpop { from { background: var(--hint-bg); transform: scale(1.18); } }
-#dWGrid i:nth-child(9n) { border-right: 0; }
-#dWGrid i:nth-child(n+73) { border-bottom: 0; }
-#dWGrid i:nth-child(9n+3), #dWGrid i:nth-child(9n+6) { border-right: 2px solid var(--box); }
-#dWGrid i:nth-child(n+19):nth-child(-n+27), #dWGrid i:nth-child(n+46):nth-child(-n+54) { border-bottom: 2px solid var(--box); }
-#dWGrid i.same { background: var(--same); }
-#dWGrid i.n span.hit { color: var(--hue); font-weight: 800; }
+.dboard i:nth-child(9n) { border-right: 0; }
+.dboard i:nth-child(n+73) { border-bottom: 0; }
+.dboard i:nth-child(9n+3), .dboard i:nth-child(9n+6) { border-right: 2px solid var(--box); }
+.dboard i:nth-child(n+19):nth-child(-n+27), .dboard i:nth-child(n+46):nth-child(-n+54) { border-bottom: 2px solid var(--box); }
+.dboard i.same { background: var(--same); }
+.dboard i.n span.hit { color: var(--hue); font-weight: 800; }
 #dWPad { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; margin-top: 10px; }
 #dWPad b { display: grid; place-items: center; aspect-ratio: 1; border-radius: 8px; background: var(--raised); color: var(--muted); font-size: 17px; font-variant-numeric: tabular-nums; }
 #dWPad b.on { background: var(--same); color: var(--text); box-shadow: inset 0 0 0 2px var(--hue); }
+#dWSol i:not(.g) { color: var(--positive); }
+#dWPair { display: grid; gap: 12px; }
+.dcard .dcap { margin: 0 0 8px; color: var(--text); font-weight: 700; }
+@media (min-width: 800px) {   /* side by side: the card breaks out of the one column, evenly on both sides */
+  #dWatchCard.cmp { width: min(880px, calc(100vw - var(--rail, 0px) - 48px)); margin-inline: calc((100% - min(880px, calc(100vw - var(--rail, 0px) - 48px))) / 2); align-self: flex-start; }
+  #dWatchCard.cmp #dWPair { grid-template-columns: 1fr 1fr; }
+}
 #dWatchCard.off #dWGrid { opacity: .6; }
 .dtrack { height: 8px; margin-top: 12px; border-radius: 4px; background: var(--control); overflow: hidden; }
 #dWFill { height: 100%; background: var(--hard); transform-origin: left; transition: transform 250ms cubic-bezier(.23, 1, .32, 1); }
-@media (prefers-reduced-motion: reduce) { #dWGrid i.new, .dlive::before { animation: none; } #dWFill { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .dboard i.new, .dlive::before { animation: none; } #dWFill { transition: none; } }
 #dTimes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 #dTimes div { padding: 14px; border-radius: 10px; background: var(--raised); text-align: center; }
 #dTimes div.win { background: var(--hint-bg); }

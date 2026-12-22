@@ -442,8 +442,11 @@
   </div>
   <div class="dcard" id="dWatchCard" hidden>
     <div class="dwatch foe"><span class="dav" id="dWAv"></span><div class="dwt"><b id="dWFoe"></b><small id="dWN"></small></div><span id="dWLive" class="dlive">Uživo</span><span id="dWClock" class="dclock"></span></div>
-    <div id="dWGrid" role="img"></div>
-      <div id="dWPad" role="img"><b>1</b><b>2</b><b>3</b><b>4</b><b>5</b><b>6</b><b>7</b><b>8</b><b>9</b></div>
+    <div id="dWPair">
+      <div><p class="dcap" id="dWCap" hidden></p><div id="dWGrid" class="dboard" role="img"></div>
+        <div id="dWPad" role="img"><b>1</b><b>2</b><b>3</b><b>4</b><b>5</b><b>6</b><b>7</b><b>8</b><b>9</b></div></div>
+      <div id="dWMine" hidden><p class="dcap">Tvoje rješenje</p><div id="dWSol" class="dboard" role="img" aria-label="Tvoje rješenje"></div></div>
+    </div>
     <div class="dtrack"><div id="dWFill"></div></div>
   </div>
   <div class="dcard" id="dScore" hidden>
@@ -462,6 +465,7 @@
   <button id="dAlt" class="dbtn">Pošalji link ponovno</button>
   <button id="dWatch" class="dbtn" hidden>Gledaj uživo</button>
   <button id="dQuit" class="dbtn">Izađi iz duela</button>
+  <button id="dWCmp" class="dbtn" hidden></button>
   <button id="dWBack" class="dbtn" hidden>Natrag na rezultat</button>
   <div class="dcard" id="dFriends" hidden><h3>Tvoji dueli</h3><ul id="dList"></ul></div>
 </section>

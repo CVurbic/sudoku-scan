@@ -1456,11 +1456,12 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   assert.deepStrictEqual(await A.evaluate(() => [...dList.children].map(li => [li.querySelector('.t b').textContent, li.querySelector('.n').textContent, /(\d+) duel/.exec(li.textContent)[1]])),
     [['Marko', '1 : 0', '1'], ['Ana', '1 : 1', '3']], 'duel: the friends list');
   // The code: typed instead of the link; both make the same sudoku from it.
+  // The fake socket has no channels: B leaves the old duel first, or its state would reach A's new one.
+  await B.evaluate(() => duelQuit());
   await A.click('#dGo');
   await A.waitForFunction(() => view === 'duel' && !dLobby.hidden);
   const code = await A.evaluate(() => dKod.textContent);
   assert.ok(/^L[ABCDEFGHJKMNPQRSTUVWXYZ2-9]{5}$/.test(code), 'duel: the code ' + code);
-  await B.evaluate(() => duelQuit());
   await B.click('#duelBtn');
   assert.deepStrictEqual(await B.evaluate(() => [dJoin.hidden, dHave.hidden]), [true, false], 'duel: the code field is closed');
   await B.click('#dHave');
@@ -1501,13 +1502,18 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await A.evaluate(() => arm(0));
   await B.waitForFunction(() => !dWPad.querySelector('.on'));
   assert.match(await B.evaluate(() => dWClock.textContent), /^\d+:\d\d,\d\d$/, 'duel: the clock in hundredths');
+  // Compared with mine: my solved board beside theirs.
+  await B.click('#dWCmp');
+  assert.deepStrictEqual(await B.evaluate(() => [dWMine.hidden, dWCmp.textContent, [...dWSol.children].map(e => e.textContent).join('') === duel.solution.join('')]), [false, 'Sakrij moje rješenje', true], 'duel: compare with mine');
+  await B.click('#dWCmp');
+  assert.ok(await B.evaluate(() => dWMine.hidden && dWCap.hidden), 'duel: compare closed');
   await B.click('#dWBack');
   assert.deepStrictEqual(await B.evaluate(() => [dEnd.hidden, dGo.hidden, dWatchCard.hidden, dWatch.hidden]), [false, false, true, false], 'duel: back to the result');
   await B.click('#dWatch');
   await fill(A, 81);
   await B.waitForFunction(() => view === 'duel' && dWatchCard.hidden && !dEnd.hidden && dResult.textContent === 'Pobjeda!', { timeout: 10000 });
   for (const o of players) await o.ctx.close();
-  console.log('duel: invite link, code, watch, notes, picked digit, clear board, hundredths, lobby, countdown, race, reload, winner, logs, rematch, quit');
+  console.log('duel: invite link, code, watch, notes, picked digit, clear board, compare, hundredths, lobby, countdown, race, reload, winner, logs, rematch, quit');
   }
   await cam.close(); fs.unlinkSync(mjpeg); server.close();
   console.log('ALL OK');

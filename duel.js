@@ -7,7 +7,7 @@
 
 const DUEL_WS = 'wss://fgllmnemukhouwyebfop.supabase.co/realtime/v1/websocket?vsn=1.0.0&apikey=' + LB_KEY;
 let duel = null;   // { duel: code, me, level, round, givens, solution, ready, start, ms, values, notes, elapsed, foe, on }
-let duelSock = null, duelRef = 0, duelLvl = 1, duelSent = '', duelJoining = false, duelWatching = false, duelWPrev = '';
+let duelSock = null, duelRef = 0, duelLvl = 1, duelSent = '', duelJoining = false, duelWatching = false, duelCompare = false, duelWPrev = '';
 
 const duelName = () => { try { return localStorage.duelName || lbName() || authGet()?.email.split('@')[0] || ''; } catch { return ''; } };
 const duelSave = () => { try { duel ? sessionStorage.sudokuDuel = JSON.stringify(duel) : sessionStorage.removeItem('sudokuDuel'); } catch {} };
@@ -39,7 +39,7 @@ function duelConnect() {
 
 // A round's clean slate.
 function duelRound(givens, solution, level, round) {
-  duelWatching = false;
+  duelWatching = duelCompare = false;
   Object.assign(duel, { givens, solution, level, round, ready: false, start: null, ms: null, values: '0'.repeat(81), notes: [], elapsed: 0 });
   duelSent = '';
 }
@@ -192,13 +192,19 @@ function duelRace() {
 // that appears flashes (CSS .new), their notes too; nothing judged. The clock is mine (we started together).
 const dWCells = [...Array(81)].map(() => document.createElement('i'));
 $('dWGrid').append(...dWCells);
+const dSolCells = [...Array(81)].map(() => document.createElement('i'));   // mine, solved, to compare with
+$('dWSol').append(...dSolCells);
 function duelWatchShow(canWatch, watching, f) {
   $('dWatch').hidden = !canWatch;
-  $('dWatchCard').hidden = $('dWBack').hidden = !watching;
+  $('dWatchCard').hidden = $('dWBack').hidden = $('dWCmp').hidden = !watching;
   for (const id of ['dEnd', 'dScore', 'dGo', 'dQuit', 'dName']) if (watching) $(id).hidden = true;
   if (!watching) return void (duelWPrev = '');
   const blanks = duelBlanks(), n = [...f.values].filter((v, i) => v !== '0' && !duel.givens[i]).length, here = Date.now() - f.seen < 8000;
-  $('dWFoe').textContent = duelFoeName();
+  $('dWFoe').textContent = $('dWCap').textContent = duelFoeName();
+  $('dWMine').hidden = $('dWCap').hidden = !duelCompare;
+  $('dWatchCard').classList.toggle('cmp', duelCompare);
+  $('dWCmp').textContent = duelCompare ? 'Sakrij moje rješenje' : 'Usporedi sa svojim';
+  if (duelCompare) dSolCells.forEach((el, i) => { el.textContent = duel.solution[i]; el.className = duel.givens[i] ? 'g' : ''; });
   $('dWAv').textContent = duelFoeName()[0].toUpperCase();
   $('dWN').textContent = `${n} od ${blanks}`;
   $('dWLive').textContent = here ? 'Uživo' : 'Nema veze';
@@ -319,7 +325,7 @@ function duelJoin(givens, solution, code) {
 }
 function duelQuit() {
   const was = task === duel;
-  duelJoining = duelWatching = false;
+  duelJoining = duelWatching = duelCompare = false;
   duel = null;
   duelSock?.close();
   duelSock = null;
@@ -386,7 +392,8 @@ $('dCopy').onclick = async () => {
 };
 $('dAlt').onclick = duelInvite;
 $('dWatch').onclick = () => { duelWatching = true; duelShow(); };
-$('dWBack').onclick = () => { duelWatching = false; duelShow(); };
+$('dWBack').onclick = () => { duelWatching = duelCompare = false; duelShow(); };
+$('dWCmp').onclick = () => { duelCompare = !duelCompare; duelShow(); };
 $('dQuit').onclick = duelQuit;
 
 setInterval(duelTick, 200);
