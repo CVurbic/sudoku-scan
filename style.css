@@ -1322,6 +1322,11 @@ canvas { max-width: 100%; }
 #dWGrid i:nth-child(n+73) { border-bottom: 0; }
 #dWGrid i:nth-child(9n+3), #dWGrid i:nth-child(9n+6) { border-right: 2px solid var(--box); }
 #dWGrid i:nth-child(n+19):nth-child(-n+27), #dWGrid i:nth-child(n+46):nth-child(-n+54) { border-bottom: 2px solid var(--box); }
+#dWGrid i.same { background: var(--same); }
+#dWGrid i.n span.hit { color: var(--hue); font-weight: 800; }
+#dWPad { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; margin-top: 10px; }
+#dWPad b { display: grid; place-items: center; aspect-ratio: 1; border-radius: 8px; background: var(--raised); color: var(--muted); font-size: 17px; font-variant-numeric: tabular-nums; }
+#dWPad b.on { background: var(--same); color: var(--text); box-shadow: inset 0 0 0 2px var(--hue); }
 #dWatchCard.off #dWGrid { opacity: .6; }
 .dtrack { height: 8px; margin-top: 12px; border-radius: 4px; background: var(--control); overflow: hidden; }
 #dWFill { height: 100%; background: var(--hard); transform-origin: left; transition: transform 250ms cubic-bezier(.23, 1, .32, 1); }

@@ -26,7 +26,8 @@ function duelSend() {
   duelPush('realtime:duel-' + duel.duel, 'broadcast', { type: 'broadcast', event: 's', payload: { id: duel.me, name: duelName(), level: duel.level,
     round: duel.round, givens: duel.givens.join(''), ready: duel.ready, filled: duelFilled(), ms: duel.ms,
     values: duelFoe()?.ms && !duel.ms ? duel.values : undefined,
-    notes: duelFoe()?.ms && !duel.ms ? duel.notes : undefined } });   // only once the friend is done: they may watch
+    notes: duelFoe()?.ms && !duel.ms ? duel.notes : undefined,
+    num: duelFoe()?.ms && !duel.ms ? duel.num : undefined } });   // only once the friend is done: they may watch
 }
 function duelConnect() {
   duelSock?.close();
@@ -59,7 +60,8 @@ function duelHear(m) {
   duel.foe = { id: m.id, name: String(m.name || '').slice(0, 20), round: m.round, ready: m.ready === true,
     filled: Math.min(81, Math.max(0, m.filled | 0)), ms: Number.isFinite(m.ms) && m.ms > 0 ? m.ms : null, seen: Date.now(), told: duel.foe?.told,
     values: /^\d{81}$/.test(m.values) ? m.values : null,
-    notes: Array.isArray(m.notes) && m.notes.length === 81 && m.notes.every(n => typeof n === 'string' && /^[1-9]{0,9}$/.test(n)) ? m.notes : null };
+    notes: Array.isArray(m.notes) && m.notes.length === 81 && m.notes.every(n => typeof n === 'string' && /^[1-9]{0,9}$/.test(n)) ? m.notes : null,
+    num: Number.isInteger(m.num) && m.num > 0 && m.num < 10 ? m.num : 0 };
   if (duel.foe.ms && duel.start && !duel.ms && m.round === duel.round && duel.foe.told !== m.round) {
     duel.foe.told = m.round;
     say(`*${duelFoeName()}*: riješeno za ${duelClock(duel.foe.ms)}. Dovrši i ti!`);
@@ -151,6 +153,8 @@ function duelTick() {
     $('game').classList.remove('veiled');
   }
   if (!duel.ms) duel.elapsed = Math.max(0, -left);
+  const num = task === duel ? +$('cands').dataset.hit || 0 : 0;   // the digit lit on my board: armed, or the picked cell's
+  if (!duel.ms && duelFoe()?.ms && num !== duel.num) { duel.num = num; duelSend(); }
   if (task === duel) $('timer').textContent = duelClock(duel.ms ?? duel.elapsed);
   duelShow();
 }
@@ -204,15 +208,21 @@ function duelWatchShow(canWatch, watching, f) {
   $('dWFill').style.transform = `scaleX(${n / blanks})`;
   $('dWGrid').ariaLabel = `Ploča: ${duelFoeName()}, ${n} od ${blanks} polja`;
   if (!duelWPrev) dWCells.forEach(el => { el.textContent = ''; el.className = ''; delete el.dataset.v; });   // a new look: nothing flashes
+  [...$('dWPad').children].forEach((el, i) => el.classList.toggle('on', f.num === i + 1));
+  $('dWPad').ariaLabel = f.num ? `Odabrana brojka: ${f.num}` : 'Nema odabrane brojke';
   dWCells.forEach((el, i) => {
     const t = duel.givens[i] ? String(duel.givens[i]) : f.values[i] === '0' ? '' : f.values[i];
     const n = t ? '' : f.notes?.[i] || '', key = t || 'n' + n;
+    el.classList.toggle('same', !!f.num && t === String(f.num));
+    for (const s of el.children) s.classList.toggle('hit', !!f.num && s.textContent === String(f.num));
     if (el.dataset.v === key) return;
     el.dataset.v = key;
     el.textContent = t;
     el.className = duel.givens[i] ? 'g' : n ? 'n' : '';
     if (n) el.replaceChildren(...[...'123456789'].map(d => Object.assign(document.createElement('span'), { textContent: n.includes(d) ? d : '' })));
     if (t && duelWPrev && !duel.givens[i]) { void el.offsetWidth; el.classList.add('new'); }   // className reset above restarts the flash
+    el.classList.toggle('same', !!f.num && t === String(f.num));
+    for (const s of el.children) s.classList.toggle('hit', !!f.num && s.textContent === String(f.num));
   });
   duelWPrev = f.values;
 }

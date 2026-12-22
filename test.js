@@ -1487,6 +1487,11 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   // Their pencil notes are watched too.
   const noted = await A.evaluate(() => { const k = [...inputs].findIndex((x, i) => !x.value && !task.givens[i]); noting = true; pick(k); setCell(1); setCell(9); noting = false; pick(null); return k; });
   await B.waitForFunction(k => dWGrid.children[k].className === 'n' && dWGrid.children[k].textContent === '19', {}, noted);
+  // And the digit they have picked.
+  await A.evaluate(() => arm(9));
+  await B.waitForFunction(() => dWPad.children[8].className === 'on' && dWGrid.querySelector('span.hit')?.textContent === '9');
+  await A.evaluate(() => arm(0));
+  await B.waitForFunction(() => !dWPad.querySelector('.on'));
   assert.match(await B.evaluate(() => dWClock.textContent), /^\d+:\d\d,\d\d$/, 'duel: the clock in hundredths');
   await B.click('#dWBack');
   assert.deepStrictEqual(await B.evaluate(() => [dEnd.hidden, dGo.hidden, dWatchCard.hidden, dWatch.hidden]), [false, false, true, false], 'duel: back to the result');
@@ -1494,7 +1499,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await fill(A, 81);
   await B.waitForFunction(() => view === 'duel' && dWatchCard.hidden && !dEnd.hidden && dResult.textContent === 'Pobjeda!', { timeout: 10000 });
   for (const o of players) await o.ctx.close();
-  console.log('duel: invite link, code, watch, notes, hundredths, lobby, countdown, race, reload, winner, logs, rematch, quit');
+  console.log('duel: invite link, code, watch, notes, picked digit, hundredths, lobby, countdown, race, reload, winner, logs, rematch, quit');
   }
   await cam.close(); fs.unlinkSync(mjpeg); server.close();
   console.log('ALL OK');
