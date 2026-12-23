@@ -460,7 +460,7 @@ $('hintBtn').onclick = () => {
 
 // The open step on the board and in the bubble. A step-by-step "why" shows its part `sub`; Dalje the next.
 function showStep() {
-  const { h, level, sub } = hintState, f = level === 2 && h.steps ? h.steps[sub] : h;
+  const { h, level, sub } = hintState, part = level === 2 && h.steps, f = part ? h.steps[sub] : level === 1 && h.first || h;
   markStep(h, level, f);
   if (level === 3) {
     const inp = inputs[h.cell];
@@ -470,10 +470,10 @@ function showStep() {
     markConflicts();
   }
   const wrong = inputs.filter(x => x.classList.contains('wrong')).length;
-  explainAt((wrong ? `Pazi: ${wrong} polja su kriva (crveno).\n` : '') + (f === h ? hintText(h, level) : f.text),
+  explainAt((wrong ? `Pazi: ${wrong} polja su kriva (crveno).\n` : '') + (part ? f.text : hintText(h, level)),
     level === 3 ? [h.cell] : f.focus.length ? f.focus : f.area,   // keep the area and, from "why" on, the reasons in sight
     level === 1 ? f.area : [...f.area, ...f.focus, ...f.blockers, ...f.blockers, ...f.crossed],   // twice: the reasons matter most
-    f === h ? null : [sub, h.steps.length]);
+    part ? [sub, h.steps.length] : null);
 }
 $('stepNext').onclick = () => { hintState.sub++; showStep(); };
 
@@ -870,7 +870,7 @@ const TECH = {
   xWing: { name: 'Pravokutnik', en: 'X-Wing',
     how: 'Ako neki broj u dva reda može ići samo u ista dva stupca, ta četiri polja čine pravokutnik. Broj tada sigurno zauzima oba stupca, pa ga u ostatku tih stupaca precrtaj (isto vrijedi za dva stupca i dva reda). Zatim potraži jedino mjesto ili jedini broj.' },
   yWing: { name: 'Kliješta', en: 'Y-Wing',
-    how: 'Polje s dva broja (A ili B) je drška. Dva polja koja ona vidi, jedno s A ili C i drugo s B ili C, su krakovi. Jedan krak sigurno je C, pa C precrtaj iz svih polja koja vide oba kraka. Zatim potraži jedino mjesto ili jedini broj.' },
+    how: 'Gledaj samo polja s točno dva moguća broja.\n1. Uzmi jedno takvo polje.\n2. Nađi drugo koje ono vidi (isti red, stupac ili kvadrat) i s kojim dijeli jedan broj.\n3. Nađi treće, s preostala dva broja, koje vidi jedno od njih. Nema ga? Kreni od sljedećeg polja.\n4. Polje koje vidi oba druga je drška, a ta dva su krakovi.\n5. Jedan krak je sigurno njihov zajednički broj. Precrtaj ga iz svih polja koja vide oba kraka.' },
 };
 // Dailies before this date were made without Claiming, Hidden Pair, X-Wing and Y-Wing: same puzzle for that date on every version.
 const NEW_TECH = '2026-10-29';
@@ -1082,24 +1082,29 @@ function yWing(C, p, A, B, a, b, c, removed) {
   const arm = i => line(ctr(p), ctr(i), 3, far(i) ? -8 : 0), arms = [arm(A), arm(B)];
   const n = (i, k = [], off = []) => ({ show: C[i], k, off }), x = removed.map(([i]) => i);
   const notes = { [p]: n(p), [A]: n(A), [B]: n(B) };
+  // As one looks for it by hand: a cell with two digits, a second that shares one, a third with the two left over; then why it works.
   const steps = [
-    { focus: [p], notes: { ...notes, [p]: n(p, [a, b]) }, text: `${cap(cellName(p))} može biti samo ${a} ili ${b}. To je drška kliješta.` },
-    { focus: [p, A], notes: { ...notes, [A]: n(A, [a, c]) }, lines: [arms[0]],
-      text: `${cap(cellName(A))} vidi dršku (${seen(A)}) i može biti samo ${a} ili ${c}.` },
+    { focus: [A], notes: { [A]: n(A, [a, c]) }, text: `Kreni od polja s točno dva moguća broja: ${cellName(A)} može biti samo ${a} ili ${c}.` },
+    { focus: [A, p], notes: { [A]: n(A, [a]), [p]: n(p, [a]) }, lines: [arms[0]],
+      text: `Traži drugo takvo polje koje ono vidi i s kojim dijeli jedan broj: ${cellName(p)} (${seen(A)}) je ${a} ili ${b}. Zajednički je ${a}, a ostaju ${b} i ${c}.` },
     { focus: [p, A, B], notes: { ...notes, [B]: n(B, [b, c]) }, lines: arms,
-      text: `${cap(cellName(B))} isto vidi dršku (${seen(B)}) i može biti samo ${b} ili ${c}. To su dva kraka.` },
+      text: `Traži treće polje baš s ta dva broja, ${b} i ${c}: ${cellName(B)}. Ono vidi ${cellName(p)} (${seen(B)}). Kliješta su nađena.` },
+    { focus: [p, A, B], notes: { ...notes, [A]: n(A, [c]), [B]: n(B, [c]) }, lines: arms,
+      text: `Koje polje vidi oba druga? ${cap(cellName(p))}: to je drška. Druga dva su krakovi. Zajednički im je ${c}, a drška ga nema. Taj broj ćemo precrtati drugdje.` },
     { focus: [p, A], notes: { ...notes, [p]: n(p, [a], [b]), [A]: n(A, [c], [a]) }, lines: [arms[0]],
-      text: `Ako je drška ${a}: ${cellName(A)} ne može biti ${a}, pa je ${c}.` },
+      text: `Zašto? Ako je drška ${a}: ${cellName(A)} ne može biti ${a}, pa je ${c}.` },
     { focus: [p, B], notes: { ...notes, [p]: n(p, [b], [a]), [B]: n(B, [c], [b]) }, lines: [arms[1]],
       text: `Ako je drška ${b}: ${cellName(B)} ne može biti ${b}, pa je ${c}.` },
     { focus: [p, A, B], notes: { ...notes, [A]: n(A, [c]), [B]: n(B, [c]) }, lines: arms,
-      text: `Drška je ${a} ili ${b}, pa je barem jedan krak sigurno ${c}. Samo ne znamo koji.` },
+      text: `Ovo je najvažnije: što god drška bila, jedan krak je sigurno ${c}. Samo ne znamo koji.` },
     { focus: [A, B], notes: { [A]: n(A, [c]), [B]: n(B, [c]), ...Object.fromEntries(x.map(i => [i, { show: C[i], x: [c] }])) }, lines: arms,
       text: x.length === 1 ? `${cap(cellName(x[0]))} vidi oba kraka, pa ne može biti ${c} (crveno).`
         : `${cap(x.map(cellName).join(' i '))} vide oba kraka, pa ne mogu biti ${c} (crveno).` },
   ];
+  const twos = C.flatMap((ds, i) => ds.length === 2 ? [i] : []);
   return { tech: TECH.yWing, area: [], focus: [p, A, B], removed, steps, notes,
-    look: 'Pogledaj tri plava polja. U svakom mogu biti samo dva broja. Što je zajedničko krajnjim dvama?',
+    first: { area: twos, focus: [], notes: Object.fromEntries(twos.map(i => [i, n(i)])) },   // where to look: every cell with two digits, the three not given away
+    look: 'Gledaj samo označena polja: u svakom mogu biti točno dva broja. Uzmi jedno, nađi drugo koje ono vidi i s kojim dijeli jedan broj, pa treće s preostala dva broja.',
     why: steps.map(s => s.text).join('\n') };
 }
 
@@ -1114,7 +1119,7 @@ function advanced(g, cell = -1, old, only) {
     const s = UNITS.flatMap(u => missing(g, u).map(d => hiddenSingle(g, u, d, ex))).find(fits)
       || Array.from({ length: 81 }, (_, i) => nakedSingle(g, i, ex)).find(fits);
     if (s) return { ...s, tech: e.tech, area: [...new Set([...e.area, ...s.area])], focus: [...e.focus, ...s.focus],
-      look: e.look, why: `${e.why}\n\n${s.why}`, notes: e.notes,
+      look: e.look, why: `${e.why}\n\n${s.why}`, notes: e.notes, first: e.first,
       steps: e.steps && [...e.steps.map(f => ({ beams: [], blockers: [], crossed: [], ...f, area: f.area || [] })),
         { ...s, notes: Object.fromEntries(e.removed.map(([i, d]) => [i, { show: [d], x: [d] }])), text: `Sad pogledaj ${s.unit ? s.unit.name : cellName(s.cell)}.\n${s.why}` }] };
   }

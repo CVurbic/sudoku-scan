@@ -569,7 +569,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
       ['game', 'Vježba', 'Traži:Kliješta', null, true, false], 'drill: at the technique, notes in');
     await p.click('#hintBtn');
     assert.ok(await p.evaluate(() => /Y-Wing/.test(explain.textContent)), 'drill: Savjet shows the technique');
-    await p.click('#techs button');
+    await p.evaluate(() => techs.querySelector('button').click());   // the bubble may lie over it
     assert.ok(await p.evaluate(() => explain.textContent === `Kliješta (Y-Wing)\n${TECH.yWing.how}` && !hintState), 'drill: a tap on the technique says how it works');
     const start = await p.evaluate(() => [task.values, task.notes.join()].join('|'));
     await p.evaluate(() => { const i = inputs.findIndex(x => !x.value); sel = i; setCell(task.solution[i]); restartBtn.onclick(); });
@@ -631,7 +631,10 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
     await wp.evaluate(gv => { const g = [...gv].map(Number); localStorage.sudokuTask = JSON.stringify({ givens: g, solution: solve(g)[0] }); localStorage.sudokuView = 'game'; }, givens);
     await wp.reload();
     await wp.evaluate(k => [...k].forEach((d, i) => { if (d !== '0' && !task.givens[i]) inputs[i].value = d; }), known);
-    await wp.click('#hintBtn'); await wp.click('#hintBtn');
+    await wp.click('#hintBtn');
+    if (name === 'Kliješta') assert.deepStrictEqual(await wp.evaluate(() => [inputs.some(x => x.classList.contains('focus')), inputs.every((x, i) => x.classList.contains('area') === (!x.value && candidates(knownGrid(), i).length === 2))]),
+      [false, true], 'Y-Wing: first every cell with two digits, the three not given away');
+    await wp.click('#hintBtn');
     const parts = [];
     for (;;) {
       parts.push(await wp.evaluate(() => [stepCount.textContent, hintLines.children.length, cands.querySelectorAll('.k, .x').length, explainBox.className]));
