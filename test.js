@@ -536,6 +536,65 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await page.evaluate(() => { dayOn = dayKey(); days = readDay(); });
   console.log(`daily: same puzzles per date, levels ${gen.diffs.join("/")}%, on the board under the veil + Kreni, solo, duplicates only, clock (stands under the veil, ‖ pauses), "${card[1]}"; board: name once, top five + you, offline queue; menu Ljestvica: days, levels; typed in again → the daily`);
 
+  // 1c. "Vježbaj tehnike": every sudoku of drills.js, shuffled, needs each of its techniques and no other; the page
+  //     (at most two), straight to the technique with notes, Savjet, restart, history, solved → another; from the start;
+  //     Nova igra lists its techniques.
+  {
+    const ctx = await browser.createBrowserContext(), p = await ctx.newPage();
+    p.on('pageerror', e => { throw e; });
+    await p.setViewport({ width: 390, height: 844 });
+    await p.goto('http://localhost:8768/');
+    const bad = await p.evaluate(() => {
+      const all = ['pointing', 'claiming', 'pair', 'hiddenPair', 'xWing', 'yWing'], bad = [];
+      const solved = (givens, only) => { const g = givens.slice(); for (let h; h = hint(g, false, only);) g[h.cell] = h.digit; return g.every(Boolean); };
+      const combos = all.flatMap((a, i) => [[a], ...all.slice(i + 1).map(b => [a, b])]);
+      for (const keys of combos) DRILLS[keys.join('+')].forEach((_, n) => {
+        const { givens, solution } = makeDrill(keys, (() => { let first = true; const r = rng(n + 1); return () => first ? (first = false, n / DRILLS[keys.join('+')].length + 1e-9) : r(); })());
+        if (solve(givens).length !== 1 || !solved(givens, keys) || keys.some(k => solved(givens, keys.filter(x => x !== k)))
+          || keys.length === 1 && solved(givens, all.filter(k => k !== keys[0]))) bad.push(keys.join('+') + ' ' + n);
+      });
+      return [combos.length, Object.keys(DRILLS).length, bad];
+    });
+    assert.deepStrictEqual(bad, [21, 21, []], 'drills: each sudoku needs just its techniques');
+    await p.evaluate(() => go('menu'));
+    await p.click('#drillBtn');
+    assert.deepStrictEqual(await p.evaluate(() => [view, drillGo.textContent, drill.straight]), ['drill', 'Kreni: Kliješta', true], 'drill page: Y-Wing chosen first');
+    for (const k of ['pair', 'xWing']) await p.evaluate(k => document.querySelector(`[data-tech="${k}"]`).click(), k);
+    assert.strictEqual(await p.evaluate(() => drillGo.textContent), 'Kreni: Goli par + Pravokutnik', 'drill page: at most two');
+    for (const k of ['pair', 'xWing']) await p.evaluate(k => document.querySelector(`[data-tech="${k}"]`).click(), k);
+    assert.strictEqual(await p.evaluate(() => drillGo.disabled), true, 'drill page: none chosen');
+    await p.evaluate(() => document.querySelector('[data-tech="yWing"]').click());
+    await p.click('#drillGo');
+    assert.deepStrictEqual(await p.evaluate(() => [view, gameName.textContent, techs.textContent, hint(knownGrid(), false, []), inputs.every((x, i) => x.value || notes[i].length > 1), inputs.some(x => x.classList.contains('wrong'))]),
+      ['game', 'Vježba', 'Traži:Kliješta', null, true, false], 'drill: at the technique, notes in');
+    await p.click('#hintBtn');
+    assert.ok(await p.evaluate(() => /Y-Wing/.test(explain.textContent)), 'drill: Savjet shows the technique');
+    await p.click('#techs button');
+    assert.ok(await p.evaluate(() => explain.textContent === `Kliješta (Y-Wing)\n${TECH.yWing.how}` && !hintState), 'drill: a tap on the technique says how it works');
+    const start = await p.evaluate(() => [task.values, task.notes.join()].join('|'));
+    await p.evaluate(() => { const i = inputs.findIndex(x => !x.value); sel = i; setCell(task.solution[i]); restartBtn.onclick(); });
+    assert.strictEqual(await p.evaluate(() => [task.values, task.notes.join()].join('|')), start, 'drill: restart goes back to the technique');
+    await p.reload();
+    assert.deepStrictEqual(await p.evaluate(() => [view, task.drill, [task.values, task.notes.join()].join('|')]), ['game', ['yWing'], start], 'drill: back after a reload');
+    await p.evaluate(() => { openTask(saved()[0]); });
+    assert.deepStrictEqual(await p.evaluate(() => [gameName.textContent, techs.textContent, historyItem(saved()[0]).textContent.includes('Vježba · ')]), ['Vježba', 'Traži:Kliješta', true], 'drill: from the history');
+    await p.evaluate(() => newDrill(['yWing'], true));
+    const was = await p.evaluate(() => { const k = task.solution.join(''); inputs.forEach((x, i) => { if (!x.value) { sel = i; setCell(task.solution[i]); } }); return k; });
+    await p.waitForFunction(() => solved.open);
+    assert.strictEqual(await p.evaluate(() => solvedNext.textContent), 'Nova vježba', 'drill solved: another one');
+    await p.click('#solvedNext');
+    assert.deepStrictEqual(await p.evaluate(k => [task.drill, !!task.from, task.solution.join('') !== k, solved.open], was), [['yWing'], true, true, false], 'drill: the next, same techniques');
+    await p.evaluate(() => go('drill'));
+    await p.click('#drillFrom button:last-child');
+    await p.click('#drillGo');
+    assert.deepStrictEqual(await p.evaluate(() => [task.from === undefined, task.values === task.givens.join(''), notes.flat().length]), [true, true, 0], 'drill: from the start');
+    await p.evaluate(() => { go('menu'); newLevels.children[0].click(); });
+    await p.waitForFunction(() => task?.random && !task.drill && view === 'game');
+    assert.ok(await p.evaluate(() => /^U sudokuu:Jedino mjesto/.test(techs.textContent) && solvedNext.textContent === 'Nova igra'), 'Nova igra: its techniques listed');
+    await ctx.close();
+    console.log('drills: 21 choices each needing just their techniques; page, straight / from the start, Savjet, restart, history, next; Nova igra lists its techniques');
+  }
+
   // 1b. Harder puzzles: hint() steps (incl. Pointing / Naked Pair) must always give the solution digit.
   const hard = await page.evaluate((puzzles, printed) => {
     const techs = {};

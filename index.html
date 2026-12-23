@@ -338,6 +338,7 @@
       <h3>Nova igra<span class="tag"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 00-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0012 3z"/></svg>sa savjetima</span></h3>
       <div id="newLevels" class="boards"></div>
     </div>
+    <button id="drillBtn" class="key"><span><b>Vježbaj tehnike</b><small>Izaberi tehniku, sudoku će je tražiti</small></span><span aria-hidden="true">›</span></button>
     <h2 id="recentTitle">Nedavno</h2>
     <ul id="recent" class="hlist"></ul>
     <button id="historyAll"><span></span><span aria-hidden="true">›</span></button>
@@ -367,6 +368,21 @@
   </div>
 </section>
 
+<!-- Vježbaj tehnike: one or two techniques, then a sudoku that needs them (showDrill). -->
+<section id="drill" hidden>
+  <header class="bar">
+    <button id="drillBack"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Sudoku</button>
+  </header>
+  <div class="tpage">
+    <h1>Vježbaj tehnike</h1>
+    <p class="dsub">Izaberi jednu ili dvije. Bez njih se sudoku neće moći riješiti.</p>
+    <div id="drillList"></div>
+    <div id="drillFrom" class="seg"><button>Ravno na tehniku</button><button>Od početka</button></div>
+    <p id="drillNote"></p>
+    <div class="dfoot"><button id="drillGo"></button></div>
+  </div>
+</section>
+
 <section id="game" hidden>
   <div class="ghead">
     <div class="gbar">
@@ -377,6 +393,7 @@
     </div>
     <p class="gname"><b id="gameName"></b><span id="gameSide"></span></p>
     <p id="diff" class="diffpill" hidden></p>
+    <p id="techs" hidden></p>
   </div>
 <div id="race" hidden>
     <div class="lane"><div class="road"><div class="run"><span class="dav"></span></div></div><b></b></div>
@@ -478,6 +495,7 @@
 <script src="vendor/tf.min.js"></script>   <!-- TensorFlow.js 4.22.0 -->
 <script src="app.js"></script>
 <script src="layouts.js"></script>   <!-- the dailies' givens cells, for the menu (pool.js) -->
+<script src="drills.js"></script>   <!-- sudokus for "Vježbaj tehnike" (pool.js) -->
 <script src="sudoku.js"></script>
 <script src="scan.js"></script>
 <script src="tango.js"></script>
@@ -505,7 +523,7 @@ if (!openShared()) {   // a shared link wins
   else if (wasIn === 'pas') localStorage.pasOn === 'game' ? pasGame() : openPas();
   else if (wasIn === 'mj') localStorage.mjOn === 'game' ? mjGame() : openMj();
   else if (!XW_OFF && wasIn === 'xwplay' && xwGet('xwGames')[localStorage.xwOn]) xwOpen(localStorage.xwOn);
-  else go(['menu', 'tmenu', 'past', ...XW_OFF ? [] : ['xw']].includes(wasIn) ? wasIn : 'games');
+  else go(['menu', 'drill', 'tmenu', 'past', ...XW_OFF ? [] : ['xw']].includes(wasIn) ? wasIn : 'games');
   duelResume();   // a duel in this tab: back to it
 }
 </script>

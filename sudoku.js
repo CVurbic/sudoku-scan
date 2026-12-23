@@ -285,20 +285,35 @@ function showTask() {
   $('padKind').hidden = $('setTask').hidden = !!task;
   $('timer').hidden = !solo() && !task?.random;
   $('pauseBtn').hidden = $('timer').hidden || !!task.duel || !!state().solvedAt;   // ‖: any game with a clock, till solved
+  showTechs();
   if (!$('timer').hidden) $('timer').textContent = (task.duel ? duelClock : clock)(state().elapsed);
   if (task) diffPill($('diff'), saved().find(e => e.key === task.solution.join(''))?.diff ?? difficulty(task.givens, task.solution));
   else $('diff').hidden = true;
   duelRace();
 }
 
+// A game with help says at once what is in it: every technique on the way (Nova igra), or the ones being
+// practised. A tap on one says how it works.
+function showTechs() {
+  $('techs').hidden = !task?.random;
+  if (!task?.random) return;
+  task.needs ??= task.drill || techsIn(task.givens, task.solution);
+  $('techs').replaceChildren(Object.assign(document.createElement('span'), { textContent: task.drill ? 'Traži:' : 'U sudokuu:' }), ...task.needs.map(k => {
+    if (!k) return Object.assign(document.createElement('span'), { textContent: '+ naprednije' });
+    const t = TECH[k], b = Object.assign(document.createElement('button'), { textContent: t.name });
+    b.onclick = () => { clearHint(); back(); explainAt(`${t.name} (${t.en})\n${t.how}`, []); };
+    return b;
+  }));
+}
+
 // The name row: what is being played (and its date), or before a task what is being typed and how many digits.
 function gameHead() {
   const n = inputs.filter(x => x.value).length;
-  $('gameName').textContent = !task ? (lastProbs ? 'Provjeri očitanje' : 'Upiši sudoku') : gameKind() + (solo() || task.random ? ` · ${LEVELS[task.level][1]}` : '');
+  $('gameName').textContent = !task ? (lastProbs ? 'Provjeri očitanje' : 'Upiši sudoku') : gameKind() + (solo() || task.random && !task.drill ? ` · ${LEVELS[task.level][1]}` : '');
   $('gameSide').textContent = !task ? `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'broj' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? 'broja' : 'brojeva'}`
     : task.daily ? new Date(task.daily + 'T12:00').toLocaleDateString('hr', { day: 'numeric', month: 'numeric' }) : '';
 }
-const gameKind = () => task.duel ? 'Duel' : task.random ? 'Nova igra' : task.daily ? 'Dnevni' : 'Skenirani sudoku';
+const gameKind = () => task.duel ? 'Duel' : task.drill ? 'Vježba' : task.random ? 'Nova igra' : task.daily ? 'Dnevni' : 'Skenirani sudoku';
 
 // Candidates: in every empty cell the digits still possible there (from the givens and right entries).
 let showCands = false;
@@ -429,7 +444,7 @@ $('hintBtn').onclick = () => {
     clearHint();
     const g = knownGrid();
     if (g.every(Boolean)) return explainAt('Sve je riješeno!', []);
-    const h = hint(g) || reveal(g, task.solution);
+    const h = task.drill && hint(g, false, task.drill) || hint(g) || reveal(g, task.solution);   // a drill: its own techniques first
     hintState = { h, level: h.tech ? 1 : 3, sub: 0 };
     task.techs ??= {};   // Savjet used in this game (no stuck bubble then); the techniques it showed, for "Riješeno!"
     if (h.tech) task.techs[h.tech.name] = (task.techs[h.tech.name] || 0) + 1;
@@ -562,7 +577,7 @@ function historyItem(e) {
   open.className = 'hrow';
   open.append(miniGrid(e, done === blanks), Object.assign(document.createElement('span'), { className: 'hmeta' }));
   open.lastChild.append(Object.assign(document.createElement('b'), done === blanks ? { textContent: e.time ? `Riješeno za ${clock(e.time)} ✓` : 'Riješeno ✓', className: 'solved' } : { textContent: `${done} od ${blanks} polja` }),
-    Object.assign(document.createElement('small'), { textContent: (e.daily ? `Dnevni ${DAILY[e.level]?.[0].toLowerCase() ?? ''} · ` : e.random ? 'Nova igra · ' : '') + new Date(e.last).toLocaleString('hr', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+    Object.assign(document.createElement('small'), { textContent: (e.daily ? `Dnevni ${DAILY[e.level]?.[0].toLowerCase() ?? ''} · ` : e.drill ? 'Vježba · ' : e.random ? 'Nova igra · ' : '') + new Date(e.last).toLocaleString('hr', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' })
       + (e.diff === undefined ? '' : ` · ${diffLevel(e.diff)[1]}`) }));
   open.onclick = () => openTask(e);
   li.append(open);
@@ -691,6 +706,7 @@ $('restartBtn').onclick = () => {
   inputs.forEach((x, i) => { if (!task.givens[i]) { x.value = ''; x.className = ''; } });
   notes = notes.map(() => []);
   undo = [];
+  if (task.from) { restore(task.from); showTask(); }   // a drill begun at its technique: back there
   markConflicts();
 };
 
@@ -714,8 +730,11 @@ function miniGrid(e, solved) {
   let s = '';
   for (let i = 0; i < 81; i++) if (+e.givens[i] || +e.done?.[i])
     s += `<rect class="${+e.givens[i] ? 'g' : 'u'}" x="${i % 9 * 10 + 2}" y="${(i / 9 | 0) * 10 + 2}" width="6" height="6" rx="1.5"/>`;
+  return miniSvg(s, solved ? ' full' : '');
+}
+function miniSvg(s, cls = '') {
   const t = document.createElement('template');
-  t.innerHTML = `<svg class="mb${solved ? ' full' : ''}" viewBox="-1 -1 92 92" aria-hidden="true"><rect class="bg" width="90" height="90"/>`
+  t.innerHTML = `<svg class="mb${cls}" viewBox="-1 -1 92 92" aria-hidden="true"><rect class="bg" width="90" height="90"/>`
     + '<path class="ln" d="M10 0V90M20 0V90M40 0V90M50 0V90M70 0V90M80 0V90M0 10H90M0 20H90M0 40H90M0 50H90M0 70H90M0 80H90"/>'
     + s + '<path class="bx" d="M0 0H90V90H0zM30 0V90M60 0V90M0 30H90M0 60H90"/></svg>';
   return t.content.firstChild;
@@ -751,7 +770,7 @@ function openTask(e) {
   if (e.daily) return openDaily(e.level ?? 0, e.daily);   // a daily stays solo, an older day's too (its result yours only)
   const solved = [...e.givens].every((g, i) => +g || +e.done[i]);
   task = { givens: [...e.givens].map(Number), solution: [...e.key].map(Number) };
-  if (e.random) Object.assign(task, { random: true, level: e.level, elapsed: e.time ?? 0 }, solved ? { solvedAt: e.last } : {});   // a game: its clock goes on
+  if (e.random) Object.assign(task, { random: true, level: e.level, elapsed: e.time ?? 0 }, e.drill && { drill: e.drill }, solved ? { solvedAt: e.last } : {});   // a game: its clock goes on
   clearHint();
   lastProbs = null;
   lastVecs = Array.from({ length: 81 }, () => []);
@@ -878,6 +897,12 @@ function difficulty(givens, solution, old) {
   const lo = BANDS[hardest][1], hi = (BANDS[hardest + 1]?.[1] ?? 100) - 1;   // top of a band stays in it
   const few = Math.min(1, Math.max(0, (36 - givens.filter(Boolean).length) / 14));
   return Math.round(lo + (hi - lo) * (hardest <= 1 ? few : (few + Math.min(1, n / 8)) / 2));
+}
+// The techniques met on that same way, as TECH keys (full house left out: every sudoku has it); null: a step beyond them.
+function techsIn(givens, solution) {
+  const g = givens.slice(), met = new Set();
+  while (g.some(d => !d)) { const h = hint(g) || reveal(g, solution); met.add(h.tech); g[h.cell] = h.digit; }
+  return [...Object.keys(TECH).filter(k => k !== 'full' && met.has(TECH[k])), ...met.has(null) ? [null] : []];
 }
 const LEVELS = [[30, 'Lagano', '--easy'], [55, 'Srednje', '--medium'], [80, 'Teško', '--hard'], [101, 'Vrlo teško', '--expert']];
 const diffLevel = pct => LEVELS.find(([top]) => pct < top);
@@ -1080,9 +1105,11 @@ function yWing(C, p, A, B, a, b, c, removed) {
 
 // An advanced step plus the single it opens up (only for `cell`, if given). → step or null.
 // ponytail: one elimination per step; chains of them fall back to reveal().
-function advanced(g, cell = -1, old) {
+// only: TECH keys to use, the rest as if unknown (a drill).
+function advanced(g, cell = -1, old, only) {
   const fits = s => s && (cell < 0 || s.cell === cell);
   for (const e of eliminations(g, old)) {
+    if (only && !only.some(k => TECH[k] === e.tech)) continue;
     const ex = new Set(e.removed.map(([i, d]) => i * 10 + d));
     const s = UNITS.flatMap(u => missing(g, u).map(d => hiddenSingle(g, u, d, ex))).find(fits)
       || Array.from({ length: 81 }, (_, i) => nakedSingle(g, i, ex)).find(fits);
@@ -1095,11 +1122,11 @@ function advanced(g, cell = -1, old) {
 }
 
 // Next step, easiest technique first. → step or null.
-function hint(g, old) {
+function hint(g, old, only) {
   for (const u of UNITS) { const s = fullHouse(g, u); if (s) return s; }
   for (const u of UNITS) for (const d of missing(g, u)) { const s = hiddenSingle(g, u, d); if (s) return s; }
   for (let i = 0; i < 81; i++) { const s = nakedSingle(g, i); if (s) return s; }
-  return advanced(g, -1, old);
+  return advanced(g, -1, old, only);
 }
 
 // The user put d in empty cell i (g = known digits): why is that right or wrong? Clearest reason first.
@@ -1207,6 +1234,7 @@ function solvedButtons() {
     next = late ? (today < 0 ? undefined : today) : task.daily ? [1, 2].map(k => (task.level + k) % 3).find(i => !days.levels[i]?.solvedAt) : undefined;
   $('solvedClose').hidden = !!(task.random || task.daily);
   $('solvedNext').hidden = !task.random;
+  $('solvedNext').textContent = task.drill ? 'Nova vježba' : 'Nova igra';
   $('solvedLevel').hidden = next === undefined;
   if (next !== undefined) {
     Object.assign($('solvedLevel').dataset, { lvl: next, day: late ? dayKey() : task.daily });
@@ -1249,7 +1277,8 @@ $('solvedLevel').onclick = () => {
   openDaily(+$('solvedLevel').dataset.lvl, $('solvedLevel').dataset.day);
 };
 $('solvedClose').onclick = () => $('solved').close();
-$('solvedNext').onclick = () => card === 'tango' ? ($('solved').close(), tangoGame()) : card === 'nit' ? ($('solved').close(), nitGame()) : card === 'mino' ? ($('solved').close(), minoGame()) : card === 'pas' ? ($('solved').close(), pasGame(true)) : card === 'mj' ? ($('solved').close(), mjGame(jg.lay, true)) : newRandom(Math.min(task.level, 2), $('solvedNext'));   // a shared one may be Vrlo teško: games go to Teško
+$('solved').addEventListener('close', () => $('solvedNext').textContent = 'Nova igra');   // the other games share the card
+$('solvedNext').onclick = () => card === 'tango' ? ($('solved').close(), tangoGame()) : card === 'nit' ? ($('solved').close(), nitGame()) : card === 'mino' ? ($('solved').close(), minoGame()) : card === 'pas' ? ($('solved').close(), pasGame(true)) : card === 'mj' ? ($('solved').close(), mjGame(jg.lay, true)) : task.drill ? ($('solved').close(), newDrill(task.drill, !!task.from)) : newRandom(Math.min(task.level, 2), $('solvedNext'));   // a shared one may be Vrlo teško: games go to Teško
 $('solvedMenu').onclick = () => { $('solved').close(); go({ tango: 'games', nit: 'games', mino: 'games', pas: 'games', mj: 'games', xw: 'xw' }[card] ?? 'menu'); };
 
 // Also the hook for "the board changed": a task's progress goes into the history, candidates redrawn,
@@ -1257,7 +1286,7 @@ $('solvedMenu').onclick = () => { $('solved').close(); go({ tango: 'games', nit:
 function markConflicts() {
   if (task) {
     if (!task.duel) remember(task.solution, task.givens, inputs.map((x, i) => (task.daily ? +x.value === task.solution[i] : x.classList.contains('ok')) ? task.solution[i] : 0),
-      task.daily ? { daily: task.daily, level: task.level } : task.random ? { random: true, level: task.level, time: task.elapsed } : {});
+      task.daily ? { daily: task.daily, level: task.level } : task.random ? { random: true, level: task.level, time: task.elapsed, ...task.drill && { drill: task.drill } } : {});
     const st = state();   // the board as it is, wrong digits and notes too: back after a reload
     st.values = inputs.map(x => +x.value || 0).join('');
     st.notes = notes.map(n => n.join(''));
@@ -1405,6 +1434,17 @@ function playDaily(lvl) {
   markConflicts();
 }
 
+// "Vježbaj tehnike": a sudoku that can't be solved without the chosen techniques (TECH keys, in TECH's order) and
+// can with them. They are rare (Y-Wing: 1 random sudoku in 67), so drills.js holds a few of each, made by
+// pool.js; digits, rows, columns and the two directions are shuffled, which changes nothing about the way through.
+function makeDrill(keys, r = Math.random) {
+  const pool = DRILLS[keys.join('+')], p = pool[r() * pool.length | 0];
+  const lines = () => shuffle([0, 1, 2], r).flatMap(b => shuffle([0, 1, 2], r).map(k => b * 3 + k));
+  const R = lines(), C = lines(), D = [0, ...shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9], r)], flip = r() < 0.5;
+  const givens = Array.from({ length: 81 }, (_, i) => { const y = R[i / 9 | 0], x = C[i % 9]; return D[p[flip ? x * 9 + y : y * 9 + x]]; });
+  return { givens, solution: solve(givens)[0] };
+}
+
 // "Nova igra": the daily's generator on a random seed, so always one solution, solvable with the known
 // techniques. With help, and a clock without records (those belong to the daily).
 // ponytail: made on the tap (Teško up to ~3 s, the page waits); a Web Worker if that ever feels slow.
@@ -1425,8 +1465,9 @@ async function newRandom(lvl, btn) {
 $('newLevels').replaceChildren(...DAILY.map((_, i) => { const b = boardKey(i, miniGrid({ givens: sampleGrid(i, 'nova') })); b.onclick = () => newRandom(i, b); return b; }));
 
 // A sudoku ({ givens, solution }) on the board as a game: with help and a clock (level: LEVELS index).
-function startGame(p, lvl) {
-  task = { givens: p.givens, solution: p.solution, random: true, level: lvl, elapsed: 0 };
+// more: a drill's own (newDrill).
+function startGame(p, lvl, more) {
+  task = { givens: p.givens, solution: p.solution, random: true, level: lvl, elapsed: 0, ...more };
   clearHint();
   lastProbs = null;
   lastVecs = Array.from({ length: 81 }, () => []);
@@ -1440,6 +1481,63 @@ function startGame(p, lvl) {
   let tips = 0;
   try { tips = +localStorage.sudokuTips || 0; if (tips < 3) localStorage.sudokuTips = tips + 1; } catch {}
   if (tips < 3) { say('Zapneš li, *Savjet* pokaže sljedeći potez i objasni zašto. Koristi ga koliko god želiš: ništa ne gubiš.', 6000); tipOn = true; }
+}
+
+// --- "Vježbaj tehnike": one or two techniques chosen, then sudokus that need just them. Straight to the
+// technique: what goes without it is filled in and the notes are pencilled in, so it is the very next step. ---
+const DRILL_MAX = 2;   // of three or more together there are hardly any sudokus
+// Each technique's look: cells looked at (a), its own (f), where the digit goes out (x), lines (w); cells as row * 9 + column.
+const DRILL_LIST = [
+  ['Jedan broj', { pointing: ['Broj u kvadratu može samo u jedan red.', { a: [0, 1, 2, 9, 10, 11, 18, 19, 20], f: [9, 10], x: [13, 16] }],
+    claiming: ['Broj u redu može samo u jedan kvadrat.', { a: [36, 37, 38, 39, 40, 41, 42, 43, 44], f: [39, 41], x: [31, 48] }] }],
+  ['Parovi', { pair: ['Dva polja s ista dva broja.', { a: [36, 37, 38, 39, 40, 41, 42, 43, 44], f: [37, 42], x: [39, 44] }],
+    hiddenPair: ['Dva broja koja mogu samo u ista dva polja.', { a: [30, 31, 32, 39, 40, 41, 48, 49, 50], f: [30, 49], x: [] }] }],
+  ['Krila', { xWing: ['Broj u dva reda može samo u ista dva stupca.', { a: [18, 19, 20, 21, 22, 23, 24, 25, 26, 54, 55, 56, 57, 58, 59, 60, 61, 62], f: [19, 24, 55, 60], x: [37, 78], w: 'M15 25H65V65H15Z' }],
+    yWing: ['Drška i dva kraka, svako polje s dva broja.', { a: [], f: [10, 15, 55], x: [60], w: 'M15 15H65M15 15V65' }] }],
+];
+function techPic({ a, f, x, w }) {
+  const at = (cells, draw) => cells.map(i => draw(i % 9 * 10, (i / 9 | 0) * 10)).join('');
+  return miniSvg(at(a, (l, t) => `<rect class="a" x="${l}" y="${t}" width="10" height="10"/>`) + (w ? `<path class="w" d="${w}"/>` : '')
+    + at(f, (l, t) => `<rect class="f" x="${l + 1.5}" y="${t + 1.5}" width="7" height="7" rx="1.5"/>`) + at(x, (l, t) => `<path class="x" d="M${l + 3} ${t + 3}l4 4m0-4l-4 4"/>`));
+}
+let drill = { pick: ['yWing'], straight: true };   // the page's choice, kept
+try { const d = JSON.parse(localStorage.sudokuDrill || 'null'); if (d?.pick?.every(k => TECH[k])) drill = d; } catch {}
+const drillKeys = () => Object.keys(TECH).filter(k => drill.pick.includes(k));
+function showDrill() {
+  try { localStorage.sudokuDrill = JSON.stringify(drill); } catch {}
+  $('drillList').querySelectorAll('[data-tech]').forEach(b => b.ariaPressed = String(drill.pick.includes(b.dataset.tech)));
+  [...$('drillFrom').children].forEach((b, i) => b.ariaPressed = String(drill.straight === !i));
+  $('drillNote').textContent = drill.straight ? 'Lakši brojevi i bilješke su već upisani: sljedeći korak je tehnika.' : 'Cijeli sudoku. Do tehnike dođeš sam.';
+  $('drillGo').disabled = !drill.pick.length;
+  $('drillGo').textContent = drill.pick.length ? `Kreni: ${drillKeys().map(k => TECH[k].name).join(' + ')}` : 'Izaberi tehniku';
+}
+$('drillList').append(...DRILL_LIST.map(([title, techs]) => {
+  const g = Object.assign(document.createElement('div'), { className: 'dgroup' });
+  g.append(Object.assign(document.createElement('h3'), { textContent: title }), ...Object.entries(techs).map(([k, [look, pic]]) => {
+    const b = Object.assign(document.createElement('button'), { className: 'key' }), t = document.createElement('span');
+    b.dataset.tech = k;
+    t.append(Object.assign(document.createElement('b'), { textContent: TECH[k].name }), Object.assign(document.createElement('i'), { textContent: TECH[k].en }), Object.assign(document.createElement('small'), { textContent: look }));
+    b.append(techPic(pic), t, Object.assign(document.createElement('span'), { className: 'tick', ariaHidden: 'true' }));
+    b.onclick = () => {   // one too many: the one chosen first goes
+      drill.pick = drill.pick.includes(k) ? drill.pick.filter(x => x !== k) : [...drill.pick, k].slice(-DRILL_MAX);
+      showDrill();
+    };
+    return b;
+  }));
+  return g;
+}));
+[...$('drillFrom').children].forEach((b, i) => b.onclick = () => { drill.straight = !i; showDrill(); });
+$('drillBtn').prepend(techPic(DRILL_LIST[2][1].yWing[1]));
+$('drillBtn').onclick = () => go('drill');
+$('drillBack').onclick = () => go('menu');
+$('drillGo').onclick = () => newDrill(drillKeys(), drill.straight);
+function newDrill(keys, straight) {
+  const p = makeDrill(keys);
+  if (!straight) return startGame(p, 2, { drill: keys });
+  const g = p.givens.slice();
+  for (let h; h = hint(g, false, []);) g[h.cell] = h.digit;   // the singles only
+  const from = { values: g.join(''), notes: g.map((d, i) => d ? '' : candidates(g, i).join('')) };
+  startGame(p, 2, { drill: keys, from, ...from });
 }
 
 // --- Sharing: a link holds the sudoku's printed digits (81, as one base-36 number), so every link leads

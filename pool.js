@@ -24,6 +24,33 @@ if (process.argv[2] === 'layouts') {
   process.exit();
 }
 
+// node pool.js drills [seconds=600] [seed]: tops drills.js up to 12 sudokus per technique and per pair of them
+// ("Vježbaj tehnike"), each unsolvable without any one of its techniques. A technique alone: even all the
+// others together don't do. (pointing+claiming is rare: about one in ten minutes.)
+if (process.argv[2] === 'drills') {
+  const file = __dirname + '/drills.js', ALL = ['pointing', 'claiming', 'pair', 'hiddenPair', 'xWing', 'yWing'];
+  vm.runInContext(fs.readFileSync(file, 'utf8') + ';this.d = { DRILLS, fullGrid, shuffle, rng, hash, solve };', ctx);
+  const { DRILLS: all, fullGrid, shuffle, rng, hash, solve } = ctx.d, seed = process.argv[4] || String(Date.now());
+  const solved = (givens, only) => { const g = givens.slice(); for (let h; h = hint(g, false, only);) g[h.cell] = h.digit; return g.every(Boolean); };
+  const put = (k, g) => { if ((all[k] ??= []).length < 12) all[k].push(g.join('')); };
+  for (let n = 0, end = Date.now() + (+process.argv[3] || 600) * 1000; Date.now() < end; n++) {
+    const r = rng(hash(`${seed}#${n}`)), g = fullGrid(r);
+    for (const i of shuffle([...Array(81).keys()], r)) {
+      if (g.filter(Boolean).length <= 25) break;
+      const v = g[i];
+      g[i] = 0;
+      if (solve(g, 2).length !== 1) g[i] = v;
+    }
+    if (solved(g, [])) continue;
+    const alone = ALL.filter(k => solved(g, [k])), rest = ALL.filter(k => !alone.includes(k));
+    if (alone.length === 1 && !solved(g, rest)) put(alone[0], g);
+    rest.forEach((a, i) => rest.slice(i + 1).forEach(b => solved(g, [a, b]) && put(`${a}+${b}`, g)));
+  }
+  fs.writeFileSync(file, `// Made by pool.js (node pool.js drills): sudokus that need just these techniques (TECH keys).\nconst DRILLS = ${JSON.stringify(all, null, 1)};\n`);
+  console.log(Object.entries(all).map(([k, v]) => `${k} ${v.length}`).join('\n'));
+  process.exit();
+}
+
 // How often the hardest technique was needed (as difficulty() counts it).
 function hardestCount({ givens, solution }) {
   const g = givens.slice();

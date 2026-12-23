@@ -165,8 +165,8 @@ svg.i { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor;
 /* The game's top bar: back to the menu, the clock, ⋯. */
 .ghead { display: flex; flex-direction: column; gap: var(--gap); }
 .gbar { display: flex; align-items: center; height: 56px; margin: 0 -8px; }
-#backBtn, #menuBack, #tangoBack, #nitBack, #minoBack, #pasBack, #mjBack { margin-right: auto; gap: 2px; min-height: 44px; padding: 0 8px; border-color: transparent; background: transparent; }
-#menuBack { margin-left: -8px; }
+#backBtn, #menuBack, #drillBack, #tangoBack, #nitBack, #minoBack, #pasBack, #mjBack { margin-right: auto; gap: 2px; min-height: 44px; padding: 0 8px; border-color: transparent; background: transparent; }
+#menuBack, #drillBack { margin-left: -8px; }
 #timer, #tangoTimer, #nitTimer, #minoTimer, #pasTimer, #mjTimer { padding: 0 4px; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
 #moreBtn, #pauseBtn { width: 44px; min-height: 44px; padding: 0; border-color: transparent; background: transparent; }
 /* The veil (pause): the board unreadable (blurred, the digits gone), one big ▶ over it, a line under it;
@@ -1373,4 +1373,49 @@ canvas { max-width: 100%; }
 }
 @media (pointer: coarse) and (min-width: 600px) and (min-height: 600px) and (orientation: portrait) {
   #game:has(#race:not([hidden])) { width: min(100%, calc(100dvh - 500px - var(--safe))); }
+}
+
+/* Vježbaj tehnike: its key in the menu, the page (a drawing, a name and the look of each), the row of techniques in a game. */
+.mb .a { fill: var(--area); }
+.mb .f { fill: var(--hue); }
+.mb .w { fill: none; stroke: var(--hue); stroke-width: 1.8; }
+.mb .x { stroke: var(--negative); stroke-width: 2.2; stroke-linecap: round; }
+#drillBtn { display: flex; align-items: center; gap: 14px; width: 100%; padding: 10px 14px 12px 10px; }
+#drillBtn .mb { width: 56px; }
+#drillBtn > span:nth-of-type(1) { flex: 1; display: flex; flex-direction: column; }
+#drillBtn small { color: var(--muted); font-size: 13px; font-weight: 500; }
+#drill .tpage { max-width: 860px; }
+#drill .dsub { margin: -4px 0 0; color: var(--muted); }
+.dgroup { display: grid; gap: 8px; margin-bottom: 14px; }
+.dgroup h3 { margin: 0; color: var(--muted); font-size: 14px; font-weight: 600; }
+.dgroup .key { display: flex; align-items: center; justify-content: flex-start; gap: 14px; width: 100%; padding: 10px 14px 13px 10px; scroll-margin-bottom: 90px; }   /* a focused one clears the foot */
+.dgroup .mb { width: 72px; }
+.dgroup .key > span:nth-of-type(1) { flex: 1; }
+.dgroup b { margin-right: 6px; font-size: 16px; }
+.dgroup i { color: var(--muted); font-size: 14px; font-style: normal; font-weight: 400; }
+.dgroup small { display: block; color: var(--muted); font-size: 14px; font-weight: 400; line-height: 1.35; }
+.dgroup .key[aria-pressed="true"] { border-color: var(--hue); box-shadow: inset 0 0 0 1px var(--hue), inset 0 -3px 0 var(--area); }
+.tick { display: grid; place-items: center; width: 24px; height: 24px; flex: none; border: 1.5px solid var(--muted); border-radius: 7px; }
+[aria-pressed="true"] > .tick { border-color: var(--hue); background: var(--hue); }
+[aria-pressed="true"] > .tick::after { content: ""; width: 6px; height: 11px; margin-top: -3px; border: solid var(--surface); border-width: 0 2.4px 2.4px 0; transform: rotate(45deg); }
+.dfoot { position: sticky; bottom: 0; padding: 10px 0 calc(12px + env(safe-area-inset-bottom)); background: var(--ground); }   /* always at hand: the list is longer than a phone */
+#drillFrom { grid-template-columns: 1fr 1fr; }
+#drillNote { margin: -4px 0 0; color: var(--muted); font-size: 14px; }
+#drillGo { width: 100%; min-height: 52px; border-color: transparent; background: var(--primary); color: var(--on-primary); font-weight: 600; }
+#drillGo:disabled { background: var(--raised); color: var(--muted); }
+#techs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+#techs[hidden] { display: none; }
+#techs button { min-height: 32px; padding: 0 10px; border-radius: 999px; font-size: 14px; font-weight: 600; }
+/* No room for one more row (a low phone, an upright tablet): one line that scrolls sideways; the phone drops the level's bar, its name says it. */
+@media (max-width: 879px) and (max-height: 700px), (pointer: coarse) and (min-width: 600px) and (min-height: 600px) and (orientation: portrait) {
+  #techs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  #techs > * { flex: none; }
+}
+@media (max-width: 879px) and (max-height: 700px) { #game:has(#techs:not([hidden])) #diff { display: none; } }
+@media (pointer: coarse) and (min-width: 600px) and (min-height: 600px) and (orientation: portrait) {
+  #game:has(#techs:not([hidden])) { width: min(100%, calc(100dvh - 560px - var(--safe))); }
+}
+@media (min-width: 880px) {
+  .dgroup { grid-template-columns: 1fr 1fr; }
+  .dgroup h3 { grid-column: 1 / -1; }
 }
