@@ -566,18 +566,30 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
     await p.evaluate(() => document.querySelector('[data-tech="yWing"]').click());
     await p.click('#drillGo');
     assert.deepStrictEqual(await p.evaluate(() => [view, gameName.textContent, techs.textContent, hint(knownGrid(), false, []), inputs.every((x, i) => x.value || notes[i].length > 1), inputs.some(x => x.classList.contains('wrong'))]),
-      ['game', 'Vježba', 'Traži:Kliješta', null, true, false], 'drill: at the technique, notes in');
+      ['game', 'Vježba', 'Traži:KliještaPolja s 2 broja', null, true, false], 'drill: at the technique, notes in');
     await p.click('#hintBtn');
     assert.ok(await p.evaluate(() => /Y-Wing/.test(explain.textContent)), 'drill: Savjet shows the technique');
     await p.evaluate(() => techs.querySelector('button').click());   // the bubble may lie over it
     assert.ok(await p.evaluate(() => explain.textContent === `Kliješta (Y-Wing)\n${TECH.yWing.how}` && !hintState), 'drill: a tap on the technique says how it works');
+    await p.evaluate(() => twosBtn.click());
+    const twos = () => p.evaluate(() => inputs.flatMap((x, i) => x.classList.contains('two') ? [i] : []));
+    const marked = await twos();
+    assert.deepStrictEqual(marked, await p.evaluate(() => inputs.flatMap((x, i) => !x.value && notes[i].length === 2 ? [i] : [])), 'drill: the cells with two digits marked');
+    await p.evaluate(() => hintBtn.click());
+    assert.deepStrictEqual(await twos(), [], 'drill: not under Savjet');
+    await p.evaluate(() => explainClose.click());
+    assert.deepStrictEqual(await twos(), marked, 'drill: Zatvori brings them back');
+    await p.evaluate(i => { sel = i; noting = true; setCell(notes[i][0]); noting = false; }, marked[0]);
+    assert.deepStrictEqual(await twos(), marked.slice(1), 'drill: a note crossed out, no more two');
+    await p.evaluate(() => { undoBtn.onclick(); twosBtn.click(); });
+    assert.deepStrictEqual(await twos(), [], 'drill: off again');
     const start = await p.evaluate(() => [task.values, task.notes.join()].join('|'));
     await p.evaluate(() => { const i = inputs.findIndex(x => !x.value); sel = i; setCell(task.solution[i]); restartBtn.onclick(); });
     assert.strictEqual(await p.evaluate(() => [task.values, task.notes.join()].join('|')), start, 'drill: restart goes back to the technique');
     await p.reload();
     assert.deepStrictEqual(await p.evaluate(() => [view, task.drill, [task.values, task.notes.join()].join('|')]), ['game', ['yWing'], start], 'drill: back after a reload');
     await p.evaluate(() => { openTask(saved()[0]); });
-    assert.deepStrictEqual(await p.evaluate(() => [gameName.textContent, techs.textContent, historyItem(saved()[0]).textContent.includes('Vježba · ')]), ['Vježba', 'Traži:Kliješta', true], 'drill: from the history');
+    assert.deepStrictEqual(await p.evaluate(() => [gameName.textContent, techs.textContent, historyItem(saved()[0]).textContent.includes('Vježba · ')]), ['Vježba', 'Traži:KliještaPolja s 2 broja', true], 'drill: from the history');
     await p.evaluate(() => newDrill(['yWing'], true));
     const was = await p.evaluate(() => { const k = task.solution.join(''); inputs.forEach((x, i) => { if (!x.value) { sel = i; setCell(task.solution[i]); } }); return k; });
     await p.waitForFunction(() => solved.open);
@@ -1343,10 +1355,14 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   const slid = await peeking();
   await lp.mouse.up();
   assert.deepStrictEqual([held, slid, await peeking()], [true, true, false], 'hold to see under the bubble');
-  await lp.click('#explainToggle');
-  assert.deepStrictEqual(await lp.evaluate(() => [getComputedStyle(explainBox).display, explainBtn.ariaPressed, /skriveno/.test(msg.textContent), msgAct.textContent]),
-    ['none', 'false', true, 'Vrati'], 'Sakrij removes the bubble and says where it went');
+  await lp.click('#explainClose');
+  assert.deepStrictEqual(await lp.evaluate(() => [getComputedStyle(explainBox).display, document.querySelectorAll('#grid .area, #grid .focus, #hintLines path').length, document.getElementById('hintLabel').textContent, explainBtn.ariaPressed]),
+    ['none', 0, 'Savjet', 'true'], 'Zatvori: the bubble and its marks gone, the explanation still on');
+  await lp.click('#hintBtn');
+  assert.strictEqual(await lp.evaluate(() => getComputedStyle(explainBox).display), 'flex', 'the next Savjet explains again');
   await sheet();
+  await lp.click('#explainBtn');
+  assert.deepStrictEqual(await lp.evaluate(() => [getComputedStyle(explainBox).display, explainBtn.ariaPressed]), ['none', 'false'], '⋯ → Objašnjenje off: no bubble');
   await lp.click('#explainBtn');
   await unsheet();
   assert.deepStrictEqual(await lp.evaluate(() => [getComputedStyle(explainBox).display, explainBtn.ariaPressed]), ['flex', 'true'], 'Objašnjenje brings it back');

@@ -304,6 +304,10 @@ function showTechs() {
     b.onclick = () => { clearHint(); back(); explainAt(`${t.name} (${t.en})\n${t.how}`, []); };
     return b;
   }));
+  if (!task.drill) return;
+  const two = Object.assign(document.createElement('button'), { id: 'twosBtn', textContent: 'Polja s 2 broja', ariaPressed: String(showTwos) });
+  two.onclick = () => { showTwos = !showTwos; two.ariaPressed = String(showTwos); clearHint(); };
+  $('techs').append(two);
 }
 
 // The name row: what is being played (and its date), or before a task what is being typed and how many digits.
@@ -316,13 +320,15 @@ function gameHead() {
 const gameKind = () => task.duel ? 'Duel' : task.drill ? 'Vježba' : task.random ? 'Nova igra' : task.daily ? 'Dnevni' : 'Skenirani sudoku';
 
 // Candidates: in every empty cell the digits still possible there (from the givens and right entries).
-let showCands = false;
+let showCands = false, showTwos = false;   // showTwos: a drill's cells with two digits left marked (pairs and Y-Wing start there)
 // Off (or in the solo daily): the user's own notes instead.
 function drawCands() {
   const auto = showCands && !solo();
   $('cands').hidden = !task;
   $('cands').classList.toggle('mine', !auto);
   if (!task) return;
+  const twos = showTwos && task.drill && !hintState && knownGrid();   // not under Savjet's own marks; the user's notes count before what is still possible
+  inputs.forEach((x, i) => x.classList.toggle('two', !!twos && !x.value && (notes[i].length || candidates(twos, i).length) === 2));
   const g = auto && knownGrid();
   candCells.forEach((c, i) => {
     const ds = inputs[i].value ? [] : auto ? candidates(g, i) : notes[i];
@@ -335,23 +341,17 @@ $('candsBtn').onclick = () => {
   drawCands();
 };
 
-// The explanation: closed, the user solves alone; the marks on the board stay. Remembered.
-// Off: no bubble at all (the marks on the board stay); the "Objašnjenje" toggle brings it back.
+// The explanation off (⋯ → Objašnjenje u oblačiću): no bubble at all, Savjet only marks the board. Remembered.
 const setQuiet = q => {
   $('explainBox').classList.toggle('quiet', q);
   $('explainBtn').ariaPressed = String(!q);
   placeBubble();
   try { localStorage.sudokuQuiet = q ? '1' : '0'; } catch {}
 };
-// Switched off, the user must know where it went: said at once on Sakrij, and once per game when Savjet
-// is pressed while it is off (it may be off from an earlier game), each time with the way back.
+// Said once per game when Savjet is pressed while it is off (maybe from an earlier game), with the way back.
 let quietTold = null;   // the puzzle (solution key) already told
 const back = () => setQuiet(false);
-$('explainToggle').onclick = () => {
-  setQuiet(true);
-  quietTold = task?.solution.join('');
-  say('Objašnjenje je skriveno. Vraća se u ⋯ → Objašnjenje u oblačiću.', 6000, ['Vrati', back]);
-};
+$('explainClose').onclick = () => clearHint();   // this one and its marks; the next Savjet explains again
 $('explainBtn').onclick = () => setQuiet(!$('explainBox').classList.contains('quiet'));
 // Held (not on its button): nearly see-through, to read the cells under it, until the finger lifts,
 // wherever it moves meanwhile (captured; touch-action: none keeps the page from scrolling instead).
@@ -366,9 +366,9 @@ try { setQuiet(localStorage.sudokuQuiet === '1'); } catch {}
 let hintState = null;   // { h, level } of the step being explained: 1 where to look, 2 why, 3 answer
 
 function clearHint() {
+  hintState = null;
   markStep(null);
   $('explain').textContent = '';
-  hintState = null;
   hintLabel(3);
 }
 
