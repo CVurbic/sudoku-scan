@@ -1298,7 +1298,11 @@ function markConflicts() {
     if (!st.log) Object.assign(st, { log: [], base: now });   // for "Analiza" (analiza.js): what changed, and when
     else for (let i = 0; i < 81; i++) if (now[i] !== st.values[i]) st.log.push([i, +now[i], st.elapsed || 0]);
     st.values = now;
-    st.notes = notes.map(n => n.join(''));
+    const pencil = notes.map(n => n.join(''));   // nlog: [cell, its notes, moves made by then]
+    const had = st.nlog ? st.notes ?? [] : [];
+    st.nlog ??= [];
+    for (let i = 0; i < 81; i++) if (pencil[i] !== (had[i] || '')) st.nlog.push([i, pencil[i], st.log.length]);
+    st.notes = pencil;
     saveState();
   }
   padKeys.slice(0, 9).forEach((b, j) => {   // how many of each digit are still to place; none: the key goes (its place stays)

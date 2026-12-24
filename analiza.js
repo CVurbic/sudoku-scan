@@ -32,7 +32,7 @@ $('aGrid').append(...aCells);
 let an = null;   // the one open: { givens, log, boards, events, k }
 
 function openAnalysis(st, givens, solution) {
-  an = { givens, log: st.log, ...analyse(givens, solution, st.base, st.log) };
+  an = { givens, log: st.log, nlog: st.nlog ?? [], ...analyse(givens, solution, st.base, st.log) };
   const all = Object.values(an.events).flat(), errs = all.filter(e => e.type === 'err').length, stops = all.length - errs;
   an.k = +Object.keys(an.events)[0] || 0;
   $('aTime').textContent = clock(st.ms ?? st.elapsed ?? 0);
@@ -45,7 +45,9 @@ function openAnalysis(st, givens, solution) {
 }
 
 function showAnalysis() {
-  const { k, log, boards, events, givens } = an, here = events[k] || [];
+  const { k, log, nlog, boards, events, givens } = an, here = events[k] || [];
+  const notes = Array(81).fill('');   // as pencilled before the next move
+  for (const [i, n, at] of nlog) if (at <= k) notes[i] = n;
   aCells.forEach((el, i) => {
     let t = boards[k][i] || '', c = givens[i] ? 'g' : '';
     if (!here.length && log[k - 1]?.[0] === i) c += ' last';
@@ -54,7 +56,10 @@ function showAnalysis() {
       if (i === e.cell) { t = e.digit; c += e.type === 'err' ? ' bad' : ' ghost'; }
       if (i === e.conflict) c += ' conf';
     }
-    el.textContent = t;
+    if (!t && notes[i]) {
+      c += ' n';
+      el.replaceChildren(...[...'123456789'].map(d => Object.assign(document.createElement('span'), { textContent: notes[i].includes(d) ? d : '' })));
+    } else el.textContent = t;
     el.className = c;
   });
   $('aGrid').ariaLabel = `Ploča nakon ${k} od ${log.length} poteza`;
@@ -63,7 +68,7 @@ function showAnalysis() {
   $('aPrev').disabled = !keys.some(x => x < k);
   $('aNext').disabled = !keys.some(x => x > k);
   $('aHead').textContent = here.length ? `${here.map(e => e.short).join(' · ')} · ${clock(log[k][2])}` : `Potez ${k} od ${log.length}`;
-  $('aWhy').textContent = here.length ? here.map(e => e.why).join('\n\n') : k === log.length ? 'Riješeno.' : 'Povuci klizač ili skoči na grešku ili zastoj.';
+  $('aWhy').textContent = here.length ? here.map(e => e.why + (notes[e.cell] ? `\nBilješke u tom polju: ${[...notes[e.cell]].join(', ')}.` : '')).join('\n\n') : k === log.length ? 'Riješeno.' : 'Povuci klizač ili skoči na grešku ili zastoj.';
 }
 
 const aJump = dir => {

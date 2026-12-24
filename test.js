@@ -1467,6 +1467,9 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await p.evaluate(() => {
     const blanks = task.givens.map((g, i) => g ? -1 : i).filter(i => i >= 0), put = (i, d) => { sel = i; setCell(d); };
     put(blanks[0], task.solution[blanks[0]]);
+    padNotes.click();
+    for (const i of [blanks[1], blanks[5]]) { sel = i; setCell(task.solution[i]); }
+    padNotes.click();
     put(blanks[1], task.solution[blanks[1]] % 9 + 1);
     task.elapsed += 100000;
     for (const i of blanks.slice(1)) put(i, task.solution[i]);
@@ -1476,6 +1479,9 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   const shown = () => p.evaluate(() => [aHead.textContent.split(' ')[0], aWhy.textContent.slice(0, 9), aGrid.querySelectorAll('.bad, .ghost').length]);
   assert.deepStrictEqual(await p.evaluate(() => [analysis.open, aSum.textContent]), [true, 'Greške: 1 · duži zastoji: 1'], 'analiza: what it found');
   assert.match((await shown()).join('|'), /^(Greška:|Nagađanje:)\|Upisao si\|1$/, 'analiza: the mistake');
+  assert.deepStrictEqual(await p.evaluate(() => { const b = task.givens.map((g, i) => g ? -1 : i).filter(i => i >= 0), c = aGrid.children[b[5]];
+    return [c.classList.contains('n'), c.textContent === String(task.solution[b[5]]), aWhy.textContent.includes('Bilješke u tom polju: ' + task.solution[b[1]] + '.')]; }),
+    [true, true, true], 'analiza: the notes as they were');
   await p.click('#aNext');
   assert.deepStrictEqual(await shown(), ['Zastoj', 'Stajao si', 1], 'analiza: the long stop');
   await p.evaluate(() => { aRange.value = aRange.max; aRange.oninput(); });

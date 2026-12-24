@@ -40,7 +40,7 @@ function duelConnect() {
 // A round's clean slate.
 function duelRound(givens, solution, level, round) {
   duelWatching = duelCompare = false;
-  Object.assign(duel, { givens, solution, level, round, ready: false, start: null, ms: null, values: '0'.repeat(81), notes: [], elapsed: 0, log: undefined });
+  Object.assign(duel, { givens, solution, level, round, ready: false, start: null, ms: null, values: '0'.repeat(81), notes: [], elapsed: 0, log: undefined, nlog: undefined });
   duelSent = '';
 }
 

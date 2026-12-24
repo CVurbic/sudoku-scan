@@ -1436,6 +1436,7 @@ canvas { max-width: 100%; }
 #aGrid { width: min(100%, max(270px, 94dvh - 425px)); margin-inline: auto; }
 #aGrid i { color: var(--positive); }
 #aGrid i.g { color: var(--text); }
+#aGrid i.n { color: var(--pencil); font-size: 3.5cqi; font-weight: 600; }
 #aGrid i.last { box-shadow: 0 0 0 2px var(--hue) inset; }
 #aGrid i.area { background: var(--hint-bg); }
 #aGrid i.ghost { color: var(--positive); font-weight: 800; box-shadow: 0 0 0 2px var(--positive) inset; }
