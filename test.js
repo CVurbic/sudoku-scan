@@ -1497,7 +1497,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await p.click('#aClose');
   await p.click('#solvedChallenge');
   const sent = await p.evaluate(() => window.shared), givens = await p.evaluate(() => task.givens.join('')), ms = await p.evaluate(() => state().elapsed);
-  assert.match(sent.url, /\?s=[0-9a-z]+&iz=[-0-9a-z.]+&od=Chris$/, 'izazov: the link');
+  assert.match(sent.url, /\?s=[0-9a-z]+&iz=_[-0-9a-z.]+&od=Chris$/, 'izazov: the link');
   const r = await (await cam.createBrowserContext()).newPage();
   r.on('pageerror', e => console.log('PAGE ERROR', e.message));
   await r.setViewport({ width: 390, height: 844 });
@@ -1507,6 +1507,14 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
     ['Izazov', 'Kreni', 'Chris', givens, Math.round(ms / 100) * 100, null], 'izazov: the invitation');
   await r.click('#dGo');
   await r.waitForFunction(() => view === 'game' && task.duel && count.hidden && !paused, { timeout: 10000 });
+  // The recording was made with help, so the challenged one has it too.
+  assert.deepStrictEqual(await r.evaluate(() => {
+    const k = duel.givens.indexOf(0);
+    sel = k; setCell(duel.solution[k] % 9 + 1);
+    const out = [hintBtn.hidden, moreBtn.hidden, candsBtn.hidden, solveBtn.hidden, restartBtn.hidden, timer.hidden, inputs[k].classList.contains('wrong')];
+    sel = k; setCell(0);
+    return out;
+  }), [false, false, false, true, false, false, true], 'izazov: the same help as the sender had');
   await r.evaluate(() => { duel.start -= duel.ghost.ms + 5000; });
   await r.waitForFunction(() => race.children[1].querySelector('b').textContent.includes(':'));
   await r.evaluate(() => duel.givens.forEach((g, i) => { if (!g) { sel = i; setCell(duel.solution[i]); } }));
@@ -1515,8 +1523,51 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await r.goto('http://localhost:8768/?s=' + new URL(sent.url).searchParams.get('s') + '&iz=1.2.zz');
   await r.waitForFunction(() => msg.textContent === 'Ovaj izazov nije ispravan.');
   await r.browserContext().close();
+  // By account, the server stood in for: the friend's button, the card on Igre, play, the reply back.
+  const U = n => `00000000-0000-4000-8000-00000000000${n}`;
+  const fake = (pg, me, rows) => pg.evaluate((me, rows, friend) => {
+    localStorage.sudokuAuth = JSON.stringify({ access_token: 't', refresh_token: 'r', expires_at: 4e9, id: me, email: 'a@b.test' });
+    window.calls = [];
+    const real = window.fetch;
+    window.fetch = async (u, o = {}) => {
+      if (!/\/rest\/v1\/(friends|challenges|rpc\/(un)?befriend)/.test(u)) return real(u, o);
+      calls.push([o.method || 'GET', u.split('/v1/')[1].split('?')[0], o.body && JSON.parse(o.body)]);
+      return new Response(o.method ? '[]' : JSON.stringify(u.includes('/friends?') ? [{ friend_id: friend, name: 'Marko' }] : rows), { status: 200 });
+    };
+    return inbox();
+  }, me, rows, U(2));
+  await fake(p, U(1), []);
+  await p.click('#solvedChallenge');
+  await p.click('#frList .go');
+  await p.waitForFunction(() => frList.querySelector('.go').textContent === 'Poslano ✓');
+  const row = await p.evaluate(() => calls.find(c => c[1] === 'challenges' && c[0] === 'POST')[2]);
+  assert.deepStrictEqual([row.to_id, row.to_name, row.from_name, row.givens], [U(2), 'Marko', 'Chris', givens], 'izazov po računu: sent to the friend');
+  const q = await (await cam.createBrowserContext()).newPage();
+  q.on('pageerror', e => console.log('PAGE ERROR', e.message));
+  await q.setViewport({ width: 390, height: 844 });
+  await q.goto(sent.url.replace(/^https?:\/\/[^/]+/, 'http://localhost:8768') + '&u=' + U(1));
+  await q.waitForFunction(() => view === 'duel');
+  await q.evaluate(() => duelQuit());
+  await fake(q, U(2), [{ ...row, id: U(9), from_id: U(1), reply_ms: null, created_at: new Date().toISOString() }]);
+  assert.deepStrictEqual(await q.evaluate(() => calls.find(c => c[1] === 'rpc/befriend')?.[2]), { other: U(1), my_name: 'a', other_name: 'Chris' }, 'izazov po računu: the link made friends');
+  await q.evaluate(() => go('games'));
+  await q.waitForSelector('#inbox .go', { visible: true });
+  await q.click('#inbox .go');
+  await q.waitForFunction(() => view === 'duel' && !dLobby.hidden);
+  await q.click('#dGo');
+  await q.waitForFunction(() => view === 'game' && task.duel && count.hidden && !paused, { timeout: 10000 });
+  await q.evaluate(() => duel.givens.forEach((g, i) => { if (!g) { sel = i; setCell(duel.solution[i]); } }));
+  await q.waitForFunction(() => view === 'duel' && !dEnd.hidden && dGo.hidden && calls.some(c => c[0] === 'PATCH' && c[2].reply_ms > 0), { timeout: 10000 });
+  await fake(p, U(1), [{ ...row, id: U(9), from_id: U(1), reply_ms: row.ms + 60000, created_at: new Date().toISOString() }]);
+  await p.evaluate(() => { friends.close?.(); document.querySelectorAll('dialog[open]').forEach(d => d.close()); go('games'); });
+  await p.waitForSelector('#inbox .x', { visible: true });
+  assert.match(await p.evaluate(() => document.getElementById('inbox').textContent), /Marko: izazov riješenPobjeda!/, 'izazov po računu: the reply');
+  assert.strictEqual(await p.evaluate(() => duelStats().find(x => x.name === 'Marko').won), 1, 'izazov po računu: counted');
+  await p.click('#inbox .x');
+  await p.waitForFunction(() => document.getElementById('inbox').hidden);
+  await q.browserContext().close();
   await ctx.close();
-  console.log('izazov: link, recording, race, result, bad link');
+  console.log('izazov: link, recording, race, result, bad link; by account: friend, send, card, reply');
   console.log('analiza: replay, mistake, long stop, end');
   }
 

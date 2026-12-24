@@ -52,6 +52,15 @@
     <button id="solvedShare" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M5 13v6h14v-6"/></svg><span></span></button></div>
   <p id="solvedFor" class="fortango">♥ za U</p>
 </dialog>
+<dialog id="friends" aria-labelledby="frTitle">
+  <div>
+    <h2 id="frTitle">Izazovi prijatelja</h2>
+    <p id="frSub"></p>
+    <ul id="frList"></ul>
+    <button id="frLink">Netko novi: pošalji link</button>
+    <button id="frClose">Zatvori</button>
+  </div>
+</dialog>
 <dialog id="analysis" aria-labelledby="aTitle">
   <div class="ahead"><h2 id="aTitle">Kako si riješio</h2><b id="aTime"></b></div>
   <p id="aSum"></p>
@@ -132,6 +141,7 @@
     <button id="acctBar" class="acct"><span class="av" aria-hidden="true"></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></button>
     <button id="themeBar" class="theme"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"></svg></button>
   </header>
+  <ul id="inbox" aria-label="Izazovi" hidden></ul>
   <div class="tiles">
     <button id="tileSudoku" class="tile"><svg viewBox="0 0 22 22" aria-hidden="true"><rect x="1" y="1" width="20" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7.67 1v20M14.33 1v20M1 7.67h20M1 14.33h20" stroke="currentColor" stroke-width="1.2"/><rect x="8.27" y="8.27" width="5.46" height="5.46" fill="var(--hue)"/></svg><b>Sudoku</b><small></small></button>
     <button id="tileTango" class="tile"><svg viewBox="0 0 48 48" aria-hidden="true"></svg><b>Dinango</b><small></small></button>

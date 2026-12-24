@@ -163,7 +163,7 @@ let paused = false;   // the board under the veil (pause): see pause()
 
 // Where the board's progress (values, notes, elapsed) is kept: today's daily in its day, any other task in itself.
 const state = () => task.daily ? daily : task;
-const solo = () => !!(task?.daily || task?.duel);   // no help, nothing judged
+const solo = () => !!(task?.daily || task?.duel && !task.ghost?.help);   // no help, nothing judged (an Izazov solved with help gives it too)
 const saveState = () => { if (task.duel) duelChanged(); else if (task.daily) saveDaily(); else try { localStorage.sudokuTask = JSON.stringify(task); } catch {} };
 
 // Saved progress back on the board: typed digits (judged, except in the solo daily) and notes.
@@ -279,12 +279,15 @@ function showTask() {
   entryLabel();
   const alone = !task || solo();
   for (const id of ['hintBtn', 'solveBtn', 'candsBtn', 'explainBtn']) $(id).hidden = alone;
-  $('paperBtn').hidden = alone || !!task.random;   // a scanned sudoku's paper
+  if (task?.duel) $('solveBtn').hidden = true;   // an Izazov with help: all but the answers
+  $('shareBtn').hidden = !!task?.duel;
+  $('restartBtn').hidden = !!task?.duel && alone;
+  $('paperBtn').hidden = alone || !!task.random || !!task.duel;   // a scanned sudoku's paper
   $('undoBtn').hidden = $('padNotes').hidden = $('keysNotes').hidden = $('keysUndo').hidden = !task;
-  $('moreBtn').hidden = !task || !!task.duel;
-  $('clearBtn').hidden = !task?.duel;   // the duel has no ⋯, so its "Počni ispočetka" is here
+  $('moreBtn').hidden = !task || !!task.duel && alone;
+  $('clearBtn').hidden = !task?.duel || !alone;   // a duel's "Počni ispočetka" (with help it is in ⋯)
   $('padKind').hidden = $('setTask').hidden = !!task;
-  $('timer').hidden = !solo() && !task?.random;
+  $('timer').hidden = !solo() && !task?.random && !task?.duel;
   $('pauseBtn').hidden = $('timer').hidden || !!task.duel || !!state().solvedAt;   // ‖: any game with a clock, till solved
   showTechs();
   if (!$('timer').hidden) $('timer').textContent = (task.duel ? duelClock : clock)(state().elapsed);
@@ -314,7 +317,7 @@ function showTechs() {
 // The name row: what is being played (and its date), or before a task what is being typed and how many digits.
 function gameHead() {
   const n = inputs.filter(x => x.value).length;
-  $('gameName').textContent = !task ? (lastProbs ? 'Provjeri očitanje' : 'Upiši sudoku') : gameKind() + (solo() || task.random && !task.drill ? ` · ${LEVELS[task.level][1]}` : '');
+  $('gameName').textContent = !task ? (lastProbs ? 'Provjeri očitanje' : 'Upiši sudoku') : gameKind() + (solo() || task.duel || task.random && !task.drill ? ` · ${LEVELS[task.level][1]}` : '');
   $('gameSide').textContent = !task ? `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'broj' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? 'broja' : 'brojeva'}`
     : task.daily ? new Date(task.daily + 'T12:00').toLocaleDateString('hr', { day: 'numeric', month: 'numeric' }) : '';
 }
@@ -1581,7 +1584,7 @@ function openShared() {
   const sols = g && g.length === 81 && g.filter(Boolean).length >= 17 ? solve(g) : [];
   if (sols.length !== 1) { go('menu'); say('Ovaj link ne vodi na ispravan sudoku.', Infinity); return true; }
   const vs = q.get('vs');
-  if (q.get('iz')) { duelGhost(g, sols[0], q.get('iz'), q.get('od')); return true; }
+  if (q.get('iz')) { befriendLater(q.get('u'), q.get('od')); duelGhost(g, sols[0], q.get('iz'), q.get('od')); return true; }
   if (/^[a-z0-9]{6}$/i.test(vs)) { duelJoin(g, sols[0], vs); return true; }
   const key = sols[0].join(''), e = saved().find(x => x.key === key);
   if (task?.solution.join('') === key) { go('game'); if (task.daily && !daily.solvedAt) openDaily(task.level, task.daily); }

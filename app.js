@@ -246,6 +246,7 @@ $('tileTango').onclick = () => go('tmenu');
 
 // Igre: a tile per game, with how today's daily stands.
 function showGames() {
+  window.inbox?.();   // duel.js (loaded after): challenges sent to the account
   const solved = loadDays().levels.filter(st => st?.solvedAt).length, tSolved = tToday().filter(g => g?.solvedAt).length;
   Object.assign($('tileSudoku').lastChild, { textContent: solved === 3 ? 'Dnevni riješen ✓' : `Dnevni ${solved} od 3`, className: solved === 3 ? 'solved' : '' });
   Object.assign($('tileTango').lastChild, { textContent: tSolved === 3 ? 'Dnevni riješen ✓' : `Dnevni ${tSolved} od 3`, className: tSolved === 3 ? 'solved' : '' });
@@ -377,6 +378,7 @@ async function authReturn() {
   authSet({ access_token: at, refresh_token: h.get('refresh_token'), expires_at: +h.get('expires_at') || Date.now() / 1000 + +h.get('expires_in'), id: u.id, email: u.email });
   say(`Prijavljen si kao *${u.email}*.`);
   claimDevice();
+  window.inbox?.();
   syncStart();   // sync.js
 }
 // The Ljestvica's rows sent from this device (sudokuDevice, never served) become the account's. Inserts stay

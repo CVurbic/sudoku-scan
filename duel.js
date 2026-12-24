@@ -2,7 +2,7 @@
 // state over a public Supabase Realtime channel "duel-<code>" (plain Phoenix protocol, no supabase-js) on
 // every change and every 3 s, so a locked phone, a lost network or a reload mend themselves. Each device
 // times itself from its own start. The duel is this tab's (sessionStorage); its results are kept in duelLog.
-// On the board the duel object is the task (task.duel = the code): solo, like the daily.
+// On the board the duel object is the task (task.duel = the code): solo, like the daily (an Izazov: below).
 // ponytail: whoever has the link is in, and times are self-reported; fine between friends.
 
 const DUEL_WS = 'wss://fgllmnemukhouwyebfop.supabase.co/realtime/v1/websocket?vsn=1.0.0&apikey=' + LB_KEY;
@@ -72,7 +72,8 @@ function duelHear(m) {
 }
 
 // Izazov: a duel against someone's recorded solve, from a link (&iz=steps&od=name). A step is a cell filled
-// ("-": erased), written as the tenths of a second since the step before, in base 36.
+// ("-": erased), written as the tenths of a second since the step before, in base 36. A leading "_": solved with
+// help (Savjet, right / wrong shown), so whoever is challenged gets the same.
 function ghostSteps(givens, log) {
   const full = new Set(), out = [];
   let last = 0;
@@ -92,13 +93,15 @@ function ghostRun(s, blanks) {
   const run = s.split('.').map(x => [at += parseInt(x.replace('-', ''), 36) * 100, n += x[0] === '-' ? -1 : 1]);
   return n === blanks ? run : null;
 }
-function duelGhost(givens, solution, steps, name) {
-  const run = ghostRun(steps, givens.filter(d => !d).length);
+const recording = () => (task.daily ? '' : '_') + ghostSteps(task.givens, state().log);   // the daily is solved alone
+function duelGhost(givens, solution, steps, name, cid) {   // cid: sent to my account (inbox), not by link
+  const help = steps.startsWith('_'), run = ghostRun(steps.slice(+help), givens.filter(d => !d).length);
   if (!run) { go('menu'); return say('Ovaj izazov nije ispravan.', Infinity); }
   if (duel?.ghost?.steps !== steps) {
     duelOpen('iz' + Date.now().toString(36), givens, solution,
-      Math.min(2, Math.max(0, LEVELS.indexOf(diffLevel(difficulty(givens, solution))))), { steps, run, ms: run.at(-1)[0], name: String(name || 'Prijatelj').slice(0, 20) });
+      Math.min(2, Math.max(0, LEVELS.indexOf(diffLevel(difficulty(givens, solution))))), { steps, help, run, ms: run.at(-1)[0], name: String(name || 'Prijatelj').slice(0, 20) });
   }
+  if (cid) duel.ghost.cid = cid;
   go('duel');
 }
 // The recording as the friend, at this moment of my solve (once I am done: their whole time).
@@ -128,6 +131,11 @@ function duelStep() {
 // A result as soon as anyone finishes (they started together, so the first one in has won); the other's time later.
 function duelLog() {
   const foeMs = duelFoe()?.ms ?? null;
+  if (duel.ghost?.cid && duel.ms && !duel.ghost.sent) {   // the sender hears by itself
+    duel.ghost.sent = true;
+    stash('sudokuReplies', q => ({ ...q, [duel.ghost.cid]: Math.round(duel.ms) }));
+    inbox();
+  }
   if (!duel.start || (!duel.ms && !foeMs)) return;
   try {
     const all = JSON.parse(localStorage.duelLog || '{}'), id = `${duel.duel}-${duel.round}`;
@@ -292,7 +300,7 @@ function duelShow() {
   $('dAlt').hidden = phase !== 'lobby' || !!ghost;
   $('dQuit').textContent = ghost ? 'Izađi iz izazova' : 'Izađi iz duela';
   $('dLobby').querySelector('.dkod').hidden = !!ghost;
-  $('dLobby').querySelector('p').textContent = ghost ? `${ghost.name} te izaziva. Dok rješavaš, vidiš njihov napredak, bez brojeva.` : 'Kreće kad ste oboje spremni.';
+  $('dLobby').querySelector('p').textContent = ghost ? `${ghost.name} te izaziva. Dok rješavaš, vidiš njihov napredak, bez brojeva.${ghost.help ? ' Imaš istu pomoć: Savjet i što je točno.' : ''}` : 'Kreće kad ste oboje spremni.';
   $('dQuit').hidden = phase === 'new';
   $('dScore').hidden = phase !== 'end';
   $('dFriends').hidden = true;
@@ -307,6 +315,7 @@ function duelShow() {
   [...$('dLv').children].forEach((b, i) => b.ariaPressed = String(i === duelLvl));
   $('dGo').textContent = phase === 'new' ? 'Pošalji poziv' : phase === 'end' ? ghost ? 'Javi rezultat' : 'Revanš' : ghost ? 'Kreni' : duel.ready ? 'Čekamo prijatelja…' : 'Spreman';
   $('dGo').disabled = phase === 'lobby' && duel.ready;
+  if (phase === 'end' && ghost?.cid) $('dGo').hidden = true;   // already sent (duelLog)
   if (phase === 'new') return;
   const name = duelName() || 'Ti', foe = duelFoeName(), f = duelFoe();
   if (phase === 'lobby') {
@@ -447,9 +456,115 @@ $('dWatch').onclick = () => { duelWatching = true; duelShow(); };
 $('dWBack').onclick = () => { duelWatching = duelCompare = false; duelShow(); };
 $('dWCmp').onclick = () => { duelCompare = !duelCompare; duelShow(); };
 $('dQuit').onclick = duelQuit;
-// The solved card's "Izazovi prijatelja": this sudoku with my solve's recording.
-$('solvedChallenge').onclick = () => duelShare(`${shareLink(task.givens)}&iz=${ghostSteps(task.givens, state().log)}&od=${encodeURIComponent(duelName())}`,
-  `Sudoku izazov (${LEVELS[task.level][1]}): riješio sam za ${clock(state().elapsed)}. Možeš li brže?`);
+// --- Izazovi po računu (notes/izazovi.sql): whoever opens my challenge link signed in becomes a friend (both
+// ways); friends get the next ones straight to their account and see them on Igre, and the result comes back.
+// Signed out, offline or without the tables: links, as before. ---
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+let friends = [], inboxRows = [];
+const stashed = (k, none) => { try { return JSON.parse(localStorage[k]) || none; } catch { return none; } };
+function stash(k, change) { try { localStorage[k] = JSON.stringify(change(stashed(k, {}))); } catch {} }   // waits for a network and a sign-in
+async function social(path, o = {}) {
+  const t = await authToken();
+  if (!t) return null;
+  return fetch(LB.replace('scores?', path), { ...o, headers: { apikey: LB_KEY, Authorization: 'Bearer ' + t, 'Accept-Profile': 'sudokuscan', 'Content-Profile': 'sudokuscan',
+    'Content-Type': 'application/json' } }).catch(() => null);
+}
+// openShared: a challenge link with the sender's account on it.
+function befriendLater(id, name) {
+  if (!UUID.test(id) || id === authGet()?.id) return;
+  stash('sudokuBefriend', q => ({ ...q, [id]: String(name || '').slice(0, 20) }));
+  inbox();
+}
+// What waits goes out, then friends and what is new for me comes in.
+async function inbox() {
+  const me = authGet()?.id;
+  if (!me) { friends = []; inboxRows = []; return inboxShow(); }
+  for (const [id, name] of Object.entries(stashed('sudokuBefriend', {}))) {
+    const r = await social('rpc/befriend', { method: 'POST', body: JSON.stringify({ other: id, my_name: duelName() || 'Prijatelj', other_name: name }) });
+    if (r?.ok) stash('sudokuBefriend', q => (delete q[id], q));
+  }
+  for (const [id, ms] of Object.entries(stashed('sudokuReplies', {}))) {
+    const r = UUID.test(id) && await social(`challenges?id=eq.${id}&to_id=eq.${me}`, { method: 'PATCH', body: JSON.stringify({ reply_ms: ms }) });
+    if (r?.ok) stash('sudokuReplies', q => (delete q[id], q));
+  }
+  const [f, c] = await Promise.all([social(`friends?select=friend_id,name&user_id=eq.${me}&order=name`),
+    social(`challenges?select=*&or=(and(to_id.eq.${me},reply_ms.is.null),and(from_id.eq.${me},reply_ms.not.is.null,seen.is.false))&order=created_at.desc&limit=20`)]);
+  if (f?.ok) friends = await f.json();
+  if (!c?.ok) return;
+  const waiting = stashed('sudokuReplies', {});
+  inboxRows = (await c.json()).filter(r => !waiting[r.id]);
+  // A reply to mine counts in the record like any duel (once: keyed by the challenge).
+  for (const r of inboxRows) if (r.from_id === me && r.reply_ms > 0) stash('duelLog', all => ({ ...all,
+    ['ch-' + r.id]: { at: Date.parse(r.created_at), level: r.level, foe: r.to_name, ms: r.ms, foeMs: r.reply_ms } }));
+  inboxShow();
+}
+const cel = (tag, props) => Object.assign(document.createElement(tag), props);
+function cardRow(name, title, sub, ...buttons) {
+  const li = cel('li', {}), who = cel('span', { className: 'who' });
+  who.append(cel('b', { textContent: title }), cel('small', { textContent: sub }));
+  li.append(cel('span', { className: 'dav', textContent: (name[0] || '?').toUpperCase() }), who, ...buttons);
+  return li;
+}
+function inboxShow() {
+  const me = authGet()?.id;
+  $('inbox').hidden = !inboxRows.length;
+  $('inbox').replaceChildren(...inboxRows.map(r => {
+    const mine = r.from_id === me, name = String(mine ? r.to_name : r.from_name);
+    const x = cel('button', { textContent: '✕', className: 'x', ariaLabel: mine ? 'Makni' : 'Odbij' });
+    x.onclick = async () => {
+      x.disabled = true;
+      const res = await social(`challenges?id=eq.${r.id}`, { method: 'PATCH', body: JSON.stringify(mine ? { seen: true } : { reply_ms: -1 }) });
+      if (!res?.ok) { x.disabled = false; return say('Nije uspjelo. Pokušaj ponovno.'); }
+      inboxRows = inboxRows.filter(o => o !== r);
+      inboxShow();
+    };
+    if (mine) return r.reply_ms < 0 ? cardRow(name, `${name}: izazov odbijen`, LEVELS[r.level]?.[1] || '', x)
+      : cardRow(name, `${name}: izazov riješen`, `${r.reply_ms > r.ms ? 'Pobjeda!' : r.reply_ms < r.ms ? 'Brže od tebe.' : 'Izjednačeno.'} Ti ${duelClock(r.ms)}, ${name} ${duelClock(r.reply_ms)}`, x);
+    const go = cel('button', { textContent: 'Igraj', className: 'go' });
+    go.onclick = () => {
+      const g = /^\d{81}$/.test(r.givens) && [...r.givens].map(Number), sols = g ? solve(g) : [];
+      if (sols.length !== 1) return say('Ovaj izazov nije ispravan.');
+      duelGhost(g, sols[0], String(r.steps), name, r.id);
+    };
+    return cardRow(name, `${name} te izaziva`, `${LEVELS[r.level]?.[1] || ''} · vrijeme za pobijediti ${clock(r.ms)}`, go, x);
+  }));
+}
+// The solved card's "Izazovi prijatelja": this sudoku with my solve's recording, to a friend's account or as a link.
+function challengeLink() {
+  const me = authGet()?.id;
+  duelShare(`${shareLink(task.givens)}&iz=${recording()}&od=${encodeURIComponent(duelName())}${me ? '&u=' + me : ''}`,
+    `Sudoku izazov (${LEVELS[task.level][1]}): riješio sam za ${clock(state().elapsed)}. Možeš li brže?`);
+}
+function friendsShow() {
+  if (!friends.length) { $('friends').close(); return challengeLink(); }
+  const sent = { from_name: duelName() || 'Prijatelj', givens: task.givens.join(''), steps: recording(), level: task.level, ms: Math.round(state().elapsed) };
+  $('frSub').textContent = `Tvoje vrijeme ${clock(sent.ms)}. Prijatelj rješava isti sudoku protiv tvoje snimke.`;
+  const stats = duelStats();
+  $('frList').replaceChildren(...friends.map(f => {
+    const s = stats.find(x => x.name.toLowerCase() === f.name.toLowerCase());
+    const b = cel('button', { textContent: 'Izazovi', className: 'go' }), x = cel('button', { textContent: '✕', className: 'x', ariaLabel: `Makni: ${f.name}` });
+    b.onclick = async () => {
+      b.disabled = true;
+      const r = await social('challenges', { method: 'POST', body: JSON.stringify({ ...sent, to_id: f.friend_id, to_name: f.name }) });
+      b.textContent = r?.ok ? 'Poslano ✓' : 'Nije poslano';
+      b.disabled = !!r?.ok;
+    };
+    x.onclick = async () => {
+      if (!confirm(`Maknuti s popisa: ${f.name}?`)) return;
+      const r = await social('rpc/unfriend', { method: 'POST', body: JSON.stringify({ other: f.friend_id }) });
+      if (!r?.ok) return say('Nije uspjelo. Pokušaj ponovno.');
+      friends = friends.filter(o => o !== f);
+      x.parentElement.remove();
+    };
+    return cardRow(f.name, f.name, s ? `ti ${s.won} : ${s.lost}` : 'Još bez rezultata', b, x);
+  }));
+  if (!$('friends').open) $('friends').showModal();
+}
+$('solvedChallenge').onclick = friendsShow;
+$('frLink').onclick = challengeLink;   // straight from the tap: navigator.share needs it
+$('frClose').onclick = () => $('friends').close();
+addEventListener('visibilitychange', () => !document.hidden && view === 'games' && inbox());
+inbox();
 
 setInterval(duelTick, 200);
 // The hundredths run: only the clock on show, between the ticks.
