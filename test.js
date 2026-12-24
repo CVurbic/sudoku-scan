@@ -1576,11 +1576,26 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await q.evaluate(() => duelQuit());
   // "Izazovi" there: solve a new one, it is sent by itself.
   await p.evaluate(() => { calls.length = 0; go('menu'); duelBtn.click(); });
-  await p.waitForSelector('#dPals button', { visible: true });
+  await p.waitForFunction(() => view === 'duel' && !dPals.hidden && dPals.querySelector('button'));   // the list redraws as friends come online
+  await p.evaluate(() => [...dPals.querySelectorAll('button')].find(b => b.textContent === 'Izazovi').click());
+  await p.waitForFunction(() => view === 'game' && task.challenge && task.log);
+  // Odustani: called off, an ordinary game; then once more, to send it.
+  p.on('dialog', d => d.accept());
+  await p.evaluate(() => giveUp.click());   // the starting toast lies over the name row
+  assert.deepStrictEqual(await p.evaluate(() => ['challenge' in task, giveUp.hidden, view]), [false, true, 'game'], 'odustani: the challenge called off');
+  await p.evaluate(() => { go('menu'); duelBtn.click(); });
+  await p.waitForFunction(() => view === 'duel' && !dPals.hidden && dPals.querySelector('button'));   // the list redraws as friends come online
   await p.evaluate(() => [...dPals.querySelectorAll('button')].find(b => b.textContent === 'Izazovi').click());
   await p.waitForFunction(() => view === 'game' && task.challenge && task.log);
   await p.evaluate(() => task.givens.forEach((g, i) => { if (!g) { sel = i; setCell(task.solution[i]); } }));
   await p.waitForFunction(() => solved.open && /Izazov poslan: Marko/.test(solvedText.textContent) && calls.some(c => c[0] === 'POST' && c[1] === 'challenges' && c[2].steps.startsWith('_')), { timeout: 10000 });
+  // Odustani from one sent to the account: out, and declined.
+  await q.evaluate((g, s, id) => { calls.length = 0; duelGhost(g, solve(g)[0], s, 'Chris', id); dGo.click(); }, [...row.givens].map(Number), row.steps, U(8));
+  await q.evaluate(() => { duel.start = Date.now(); });
+  await q.waitForFunction(() => view === 'game' && task.duel && !giveUp.hidden && !paused, { timeout: 10000 });
+  q.on('dialog', d => d.accept());
+  await q.evaluate(() => giveUp.click());
+  await q.waitForFunction(() => !duel && view === 'menu' && calls.some(c => c[0] === 'PATCH' && c[2].reply_ms === -1), { timeout: 10000 });
   await fake(p, U(1), [{ ...row, id: U(9), from_id: U(1), reply_ms: row.ms + 60000, created_at: new Date().toISOString() }]);
   await p.evaluate(() => { friends.close?.(); document.querySelectorAll('dialog[open]').forEach(d => d.close()); go('games'); });
   await p.waitForSelector('#inbox .x', { visible: true });

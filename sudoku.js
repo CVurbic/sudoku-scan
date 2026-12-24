@@ -316,6 +316,7 @@ function showTechs() {
 
 // The name row: what is being played (and its date), or before a task what is being typed and how many digits.
 function gameHead() {
+  $('giveUp').hidden = !(task?.duel || task?.challenge);
   const n = inputs.filter(x => x.value).length;
   $('gameName').textContent = !task ? (lastProbs ? 'Provjeri očitanje' : 'Upiši sudoku') : gameKind() + (solo() || task.duel || task.random && !task.drill ? ` · ${LEVELS[task.level][1]}` : '');
   $('gameSide').textContent = !task ? `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'broj' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? 'broja' : 'brojeva'}`

@@ -681,6 +681,21 @@ async function challengeSend() {
   await inbox();
   $('solvedText').textContent = `${line} · ${stashed('sudokuSends', {})[key] ? `Izazov još nije poslan, ide kad bude mreže: ${to_name}` : `Izazov poslan: ${to_name}`}`;
 }
+// The board's "Odustani": out of a duel or an Izazov (one sent to my account is declined, so the sender hears), or
+// "Izazovi" called off while still solving: the sudoku stays as an ordinary game.
+$('giveUp').onclick = () => {
+  if (task.challenge) {
+    if (!confirm(`Otkazati izazov za: ${task.challenge.to_name}? Sudoku ostaje kao obična igra.`)) return;
+    delete task.challenge;
+    saveState();
+    return gameHead();
+  }
+  if (!confirm(duel.ghost ? 'Odustati od izazova?' : 'Odustati od duela?')) return;
+  const cid = duel.ghost?.cid;
+  if (cid) stash('sudokuReplies', q => ({ ...q, [cid]: -1 }));
+  duelQuit();
+  if (cid) inbox();
+};
 $('solvedChallenge').onclick = friendsShow;
 $('frLink').onclick = challengeLink;   // straight from the tap: navigator.share needs it
 $('frClose').onclick = () => $('friends').close();
