@@ -1561,6 +1561,26 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   // A live duel makes friends too.
   await q.evaluate(u => { duel.foe = null; duelHear({ id: 'zzzzzz', u, name: 'Ana', round: duel.round, level: duel.level, givens: duel.givens.join('') }); }, U(3));
   await q.waitForFunction(u => calls.some(c => c[1] === 'rpc/befriend' && c[2].other === u && c[2].other_name === 'Ana'), { timeout: 10000 }, U(3));
+  // The duel screen's friends: offline a challenge; online (answers a ping) also live, and the invitation arrives.
+  await p.evaluate(() => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); duel = null; go('menu'); duelBtn.click(); });
+  await p.waitForFunction(() => !dPals.hidden && dPals.textContent.startsWith('Ostali'));
+  await q.evaluate(u => { friends = [{ friend_id: u, name: 'Chris' }]; palConnect(); }, U(1));
+  await p.waitForFunction(() => dPals.textContent.startsWith('Sada online') && dPals.querySelector('.live'), { timeout: 30000 });
+  await p.click('#dPals .live');
+  await q.waitForFunction(() => /Chris te zove uživo/.test(document.getElementById('inbox').textContent), { timeout: 10000 });
+  await q.evaluate(() => { say(''); go('games'); });
+  await q.click('#inbox .go');
+  await q.waitForFunction(() => view === 'duel' && !dLobby.hidden);
+  assert.strictEqual(await q.evaluate(() => duel.duel), await p.evaluate(() => duel.duel), 'prijatelji: live, the same duel');
+  await p.evaluate(() => duelQuit());
+  await q.evaluate(() => duelQuit());
+  // "Izazovi" there: solve a new one, it is sent by itself.
+  await p.evaluate(() => { calls.length = 0; go('menu'); duelBtn.click(); });
+  await p.waitForSelector('#dPals button', { visible: true });
+  await p.evaluate(() => [...dPals.querySelectorAll('button')].find(b => b.textContent === 'Izazovi').click());
+  await p.waitForFunction(() => view === 'game' && task.challenge && task.log);
+  await p.evaluate(() => task.givens.forEach((g, i) => { if (!g) { sel = i; setCell(task.solution[i]); } }));
+  await p.waitForFunction(() => solved.open && /Izazov poslan: Marko/.test(solvedText.textContent) && calls.some(c => c[0] === 'POST' && c[1] === 'challenges' && c[2].steps.startsWith('_')), { timeout: 10000 });
   await fake(p, U(1), [{ ...row, id: U(9), from_id: U(1), reply_ms: row.ms + 60000, created_at: new Date().toISOString() }]);
   await p.evaluate(() => { friends.close?.(); document.querySelectorAll('dialog[open]').forEach(d => d.close()); go('games'); });
   await p.waitForSelector('#inbox .x', { visible: true });

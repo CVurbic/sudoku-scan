@@ -1455,16 +1455,20 @@ canvas { max-width: 100%; }
 #dAnalysis { width: 100%; margin-top: var(--gap); }
 
 /* Challenges by account (duel.js): what came in, on top of Igre; the friends' dialog from the solved card. */
-#inbox, #frList { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+#dPals { display: flex; flex-direction: column; gap: 10px; }
+#dPals[hidden] { display: none; }
+#dPals h3 { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+#dPals li.on .dav { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--positive); }
+#inbox, #frList, #dPals .pals { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 #inbox[hidden] { display: none; }
-#inbox li, #frList li { display: flex; align-items: center; gap: 12px; }
+#inbox li, #frList li, #dPals li { display: flex; align-items: center; gap: 12px; }
 #inbox li { padding: 12px; border-radius: 14px; background: var(--surface); box-shadow: 0 0 0 2px var(--hue) inset; }
-#inbox .dav, #frList .dav { background: var(--hard); }
-#inbox .who, #frList .who { display: flex; flex: 1; flex-direction: column; min-width: 0; line-height: 1.3; }
-#inbox small, #frList small, #frSub { color: var(--muted); font-size: 13px; }
-#inbox button, #frList button { min-height: 44px; padding: 0 14px; }
+#inbox .dav, #frList .dav, #dPals .dav { background: var(--hard); }
+#inbox .who, #frList .who, #dPals .who { display: flex; flex: 1; flex-direction: column; min-width: 0; line-height: 1.3; }
+#inbox small, #frList small, #dPals small, #frSub { color: var(--muted); font-size: 13px; }
+#inbox button, #frList button, #dPals button { min-height: 44px; padding: 0 14px; }
 #inbox button.x, #frList button.x { width: 44px; padding: 0; border-color: transparent; background: transparent; }
-#inbox button.go, #frList button.go { border-color: var(--primary); background: var(--primary); color: var(--on-primary); }
+#inbox button.go, #frList button.go, #dPals button.go { border-color: var(--primary); background: var(--primary); color: var(--on-primary); }
 #friends { width: min(92vw, 420px); padding: 0; border: 0; border-radius: 20px; background: var(--surface); color: var(--text); box-shadow: 0 24px 64px rgba(0, 0, 0, 0.3); }
 #friends > div { display: flex; flex-direction: column; gap: 12px; padding: 24px; }
 #friends::backdrop { background: rgba(0, 0, 0, 0.45); }

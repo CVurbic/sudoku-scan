@@ -321,7 +321,7 @@ function gameHead() {
   $('gameSide').textContent = !task ? `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'broj' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? 'broja' : 'brojeva'}`
     : task.daily ? new Date(task.daily + 'T12:00').toLocaleDateString('hr', { day: 'numeric', month: 'numeric' }) : '';
 }
-const gameKind = () => task.duel ? task.ghost ? 'Izazov' : 'Duel' : task.drill ? 'Vježba' : task.random ? 'Nova igra' : task.daily ? 'Dnevni' : 'Skenirani sudoku';
+const gameKind = () => task.duel ? task.ghost ? 'Izazov' : 'Duel' : task.drill ? 'Vježba' : task.challenge ? `Izazov za: ${task.challenge.to_name}` : task.random ? 'Nova igra' : task.daily ? 'Dnevni' : 'Skenirani sudoku';
 
 let showTwos = false;   // showTwos: a drill's cells with two digits left marked (pairs and Y-Wing start there)
 // The small digits: the user's notes in every empty cell.
@@ -1235,6 +1235,7 @@ function checkSolved() {
   solvedButtons();
   $('solvedAnalysis').hidden = !state().log?.length;
   $('solvedChallenge').hidden = !(task.random || task.daily) || state().base !== task.givens.join('');   // a whole recording, on a clock
+  if (task.challenge && !$('solvedChallenge').hidden) { $('solvedChallenge').hidden = true; challengeSend(); }
   const wait = ripple(inputs.map((_, i) => i), 0, 32);   // the whole board ripples across, then the card
   if (!wait) return $('solved').showModal();
   setTimeout(() => celebrated === key && $('solved').showModal(), wait + 200);   // not if the game was left meanwhile

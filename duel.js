@@ -311,10 +311,13 @@ function duelShow() {
   $('dOr').hidden = phase !== 'new';
   $('dHave').hidden = phase !== 'new' || duelJoining;
   $('dJoin').hidden = phase !== 'new' || !duelJoining;
+  if (phase === 'new' && friends.length) $('dFriends').hidden = true;   // palsShow has them
   if (watching) return;
   if (phase === 'new') duelFriends();
+  palsShow();
+  $('dNew').querySelector('p').textContent = friends.length ? 'Uživo: istovremeno, bez Savjeta. Izazov: svatko kad stigne, s pomoći.' : 'Isti sudoku, oboje krećete istovremeno. Bez Savjeta.';
   [...$('dLv').children].forEach((b, i) => b.ariaPressed = String(i === duelLvl));
-  $('dGo').textContent = phase === 'new' ? 'Pošalji poziv' : phase === 'end' ? ghost ? 'Javi rezultat' : 'Revanš' : ghost ? 'Kreni' : duel.ready ? 'Čekamo prijatelja…' : 'Spreman';
+  $('dGo').textContent = phase === 'new' ? friends.length ? 'Netko novi: pošalji poziv' : 'Pošalji poziv' : phase === 'end' ? ghost ? 'Javi rezultat' : 'Revanš' : ghost ? 'Kreni' : duel.ready ? 'Čekamo prijatelja…' : 'Spreman';
   $('dGo').disabled = phase === 'lobby' && duel.ready;
   if (phase === 'end' && ghost?.cid) $('dGo').hidden = true;   // already sent (duelLog)
   if (phase === 'new') return;
@@ -394,7 +397,7 @@ function duelQuit() {
   go('menu');
 }
 
-$('duelBtn').onclick = () => duel?.start && !duel.ms ? duelBoard() : go('duel');
+$('duelBtn').onclick = () => { inbox(); duel?.start && !duel.ms ? duelBoard() : go('duel'); };
 $('duelBack').onclick = () => go('menu');
 [...$('dLv').children].forEach((b, i) => b.onclick = () => { duelLvl = i; duelShow(); });
 $('dName').value = duelName();
@@ -479,7 +482,11 @@ function befriendLater(id, name) {
 // What waits goes out, then friends and what is new for me comes in.
 async function inbox() {
   const me = authGet()?.id;
-  if (!me) { friends = []; inboxRows = []; return inboxShow(); }
+  if (!me) { friends = []; inboxRows = []; palSock?.close(); palSock = null; return inboxShow(); }
+  for (const [key, body] of Object.entries(stashed('sudokuSends', {}))) {
+    const r = await social('challenges', { method: 'POST', body: JSON.stringify(body) });
+    if (r?.ok || r?.status === 400 || r?.status === 403) stash('sudokuSends', q => (delete q[key], q));   // 403: no longer a friend
+  }
   for (const [id, name] of Object.entries(stashed('sudokuBefriend', {}))) {
     const r = await social('rpc/befriend', { method: 'POST', body: JSON.stringify({ other: id, my_name: duelName() || 'Prijatelj', other_name: name }) });
     if (r?.ok) stash('sudokuBefriend', q => (delete q[id], q));
@@ -491,6 +498,8 @@ async function inbox() {
   const [f, c] = await Promise.all([social(`friends?select=friend_id,name&user_id=eq.${me}&order=name`),
     social(`challenges?select=*&or=(and(to_id.eq.${me},reply_ms.is.null),and(from_id.eq.${me},reply_ms.not.is.null,seen.is.false))&order=created_at.desc&limit=20`)]);
   if (f?.ok) friends = await f.json();
+  palConnect();
+  if (view === 'duel') duelShow();
   if (!c?.ok) return;
   const waiting = stashed('sudokuReplies', {});
   inboxRows = (await c.json()).filter(r => !waiting[r.id]);
@@ -508,8 +517,14 @@ function cardRow(name, title, sub, ...buttons) {
 }
 function inboxShow() {
   const me = authGet()?.id;
-  $('inbox').hidden = !inboxRows.length;
-  $('inbox').replaceChildren(...inboxRows.map(r => {
+  invites = invites.filter(i => Date.now() - i.at < INVITE_MS);
+  $('inbox').hidden = !inboxRows.length && !invites.length;
+  $('inbox').replaceChildren(...invites.map(i => {
+    const go = cel('button', { textContent: 'Igraj', className: 'go' }), x = cel('button', { textContent: '✕', className: 'x', ariaLabel: 'Odbij' });
+    go.onclick = () => palJoin(i);
+    x.onclick = () => { invites = invites.filter(o => o !== i); inboxShow(); };
+    return cardRow(i.name, `${i.name} te zove uživo`, LEVELS['LST'.indexOf(i.code[0])][1], go, x);
+  }), ...inboxRows.map(r => {
     const mine = r.from_id === me, name = String(mine ? r.to_name : r.from_name);
     const x = cel('button', { textContent: '✕', className: 'x', ariaLabel: mine ? 'Makni' : 'Odbij' });
     x.onclick = async () => {
@@ -560,6 +575,111 @@ function friendsShow() {
     return cardRow(f.name, f.name, s ? `ti ${s.won} : ${s.lost}` : 'Još bez rezultata', b, x);
   }));
   if (!$('friends').open) $('friends').showModal();
+}
+// --- Online and live invitations: every signed-in app listens on its own public channel "u-<account>"; only who
+// knows the account (a friend) can ask there. A ping is answered while the app is on screen. ---
+const INVITE_MS = 180000, ONLINE_MS = 12000;
+let palSock = null, pals = {}, invites = [], palsSig = '', beat = 0;   // pals: friend id → when it last answered
+const palTopic = id => 'realtime:u-' + id;
+function palSend(topic, event, payload) {
+  if (palSock?.readyState === 1) palSock.send(JSON.stringify({ topic, event, payload, ref: String(++duelRef) }));
+}
+const palSay = (id, msg) => palSend(palTopic(id), 'broadcast', { type: 'broadcast', event: 'p', payload: { from: authGet()?.id, ...msg } });
+const palJoinTopic = id => palSend(palTopic(id), 'phx_join', { config: { broadcast: { self: false }, private: false } });
+let palJoined = new Set();
+function palTopics() {
+  for (const id of [authGet()?.id, ...friends.map(f => f.friend_id)]) if (id && palSock?.readyState === 1 && !palJoined.has(id)) { palJoined.add(id); palJoinTopic(id); }
+}
+function palConnect() {
+  if (palSock && palSock.readyState < 2) return palTopics();
+  const s = palSock = new WebSocket(DUEL_WS);
+  palJoined = new Set();
+  s.onopen = () => { palTopics(); setTimeout(palPing, 500); };
+  s.onmessage = e => { try { const m = JSON.parse(e.data); if (s === palSock && m.event === 'broadcast') palHear(m.topic, m.payload.payload); } catch (err) { console.error(err); } };
+  s.onclose = () => s === palSock && setTimeout(() => s === palSock && authGet() && palConnect(), 5000);
+}
+function palHear(topic, m) {
+  const me = authGet()?.id, f = friends.find(x => x.friend_id === m?.from);   // from outside: friends only
+  if (!me || !f) return;
+  if (m.t === 'pong' && topic === palTopic(f.friend_id)) { pals[f.friend_id] = Date.now(); palsShow(); }
+  if (topic !== palTopic(me)) return;
+  if (m.t === 'ping' && !document.hidden) palSay(me, { t: 'pong' });
+  if (m.t === 'invite' && DUEL_CODE.test(m.code)) {
+    const inv = { name: f.name, code: m.code, at: Date.now() };
+    invites = [inv, ...invites.filter(i => i.name !== f.name)];
+    inboxShow();
+    say(`*${f.name}* te zove na duel uživo.`, 15000, ['Igraj', () => palJoin(inv)]);
+  }
+}
+const palOnline = f => Date.now() - (pals[f.friend_id] || 0) < ONLINE_MS;
+// Who is here, asked while the list is on screen.
+function palPing() {
+  if (view === 'duel' && !duel && !document.hidden) for (const f of friends) palSay(f.friend_id, { t: 'ping' });
+}
+setInterval(() => {
+  palPing();
+  palsShow();
+  if (++beat % 5 === 0) palSend('phoenix', 'heartbeat', {});
+  if (invites.some(i => Date.now() - i.at >= INVITE_MS)) inboxShow();
+}, 5000);
+async function palLevel(btn) {   // → the level picked, after the button had time to show it is working
+  btn.disabled = true;
+  btn.textContent = 'Pripremam…';
+  await new Promise(r => setTimeout(r, 30));
+  return duelLvl;
+}
+function palJoin(inv) {
+  invites = invites.filter(o => o !== inv);
+  inboxShow();
+  const p = duelSeed(inv.code);
+  duelOpen(inv.code, p.givens, p.solution, 'LST'.indexOf(inv.code[0]));
+  go('duel');
+}
+async function palLive(f, btn) {
+  const lvl = await palLevel(btn), code = duelCode(lvl), p = duelSeed(code);
+  duelOpen(code, p.givens, p.solution, lvl);
+  duelShow();
+  palSay(f.friend_id, { t: 'invite', code });
+}
+async function palChallenge(f, btn) {
+  const lvl = await palLevel(btn), p = makeDaily('r' + Math.random(), lvl);
+  startGame(p, lvl, { challenge: { to_id: f.friend_id, to_name: f.name } });
+  say(`Riješi sada. Kad završiš, šalje se samo: *${f.name}*.`, 6000);
+  palsSig = '';   // the buttons come back fresh
+}
+// The duel screen's friends: who is online first, to play now; anyone to challenge.
+function palsShow() {
+  const show = view === 'duel' && !duel && !duelJoining && friends.length > 0;
+  $('dPals').hidden = !show;
+  if (!show) { palsSig = ''; return; }
+  const stats = duelStats(), groups = [['Sada online', friends.filter(palOnline)], ['Ostali', friends.filter(f => !palOnline(f))]];
+  const sig = JSON.stringify([groups, stats]);
+  if (sig === palsSig) return;   // a list redrawn under the finger would eat the tap
+  palsSig = sig;
+  $('dPals').replaceChildren(...groups.filter(g => g[1].length).flatMap(([title, list]) => {
+    const ul = cel('ul', { className: 'pals' });
+    ul.append(...list.map(f => {
+      const s = stats.find(x => x.name.toLowerCase() === f.name.toLowerCase()), on = palOnline(f);
+      const ch = cel('button', { textContent: 'Izazovi', className: on ? '' : 'go' }), live = cel('button', { textContent: 'Uživo', className: 'go live' });
+      ch.onclick = () => palChallenge(f, ch);
+      live.onclick = () => palLive(f, live);
+      const li = cardRow(f.name, f.name, s ? `ti ${s.won} : ${s.lost}` : 'Još bez rezultata', ...on ? [live, ch] : [ch]);
+      li.classList.toggle('on', on);
+      return li;
+    }));
+    return [cel('h3', { textContent: title }), ul];
+  }));
+}
+// A game started by "Izazovi" is solved: it goes to that friend by itself (kept until the server has it).
+async function challengeSend() {
+  const { to_id, to_name } = task.challenge, key = to_id + task.givens.join('');
+  stash('sudokuSends', q => ({ ...q, [key]: { to_id, to_name, from_name: duelName() || 'Prijatelj', givens: task.givens.join(''), steps: recording(), level: task.level, ms: Math.round(state().elapsed) } }));
+  delete task.challenge;
+  saveState();
+  const line = $('solvedText').textContent;
+  $('solvedText').textContent = `${line} · Šaljem izazov…`;
+  await inbox();
+  $('solvedText').textContent = `${line} · ${stashed('sudokuSends', {})[key] ? `Izazov još nije poslan, ide kad bude mreže: ${to_name}` : `Izazov poslan: ${to_name}`}`;
 }
 $('solvedChallenge').onclick = friendsShow;
 $('frLink').onclick = challengeLink;   // straight from the tap: navigator.share needs it
