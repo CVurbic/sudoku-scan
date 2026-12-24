@@ -185,6 +185,7 @@ $('undoBtn').onclick = () => {
   clearHint();
   pick(null);
   notes = u.notes;
+  if (u.k === null) return markConflicts();   // all notes filled in at once: no digit to take back
   const x = inputs[u.k];
   x.value = u.v;
   x.classList.remove('ok', 'wrong', 'maybe', 'hint');
@@ -319,26 +320,28 @@ function gameHead() {
 }
 const gameKind = () => task.duel ? task.ghost ? 'Izazov' : 'Duel' : task.drill ? 'Vježba' : task.random ? 'Nova igra' : task.daily ? 'Dnevni' : 'Skenirani sudoku';
 
-// Candidates: in every empty cell the digits still possible there (from the givens and right entries).
-let showCands = false, showTwos = false;   // showTwos: a drill's cells with two digits left marked (pairs and Y-Wing start there)
-// Off (or in the solo daily): the user's own notes instead.
+let showTwos = false;   // showTwos: a drill's cells with two digits left marked (pairs and Y-Wing start there)
+// The small digits: the user's notes in every empty cell.
 function drawCands() {
-  const auto = showCands && !solo();
   $('cands').hidden = !task;
-  $('cands').classList.toggle('mine', !auto);
   if (!task) return;
   const twos = showTwos && task.drill && !hintState && knownGrid();   // not under Savjet's own marks; the user's notes count before what is still possible
   inputs.forEach((x, i) => x.classList.toggle('two', !!twos && !x.value && (notes[i].length || candidates(twos, i).length) === 2));
-  const g = auto && knownGrid();
   candCells.forEach((c, i) => {
-    const ds = inputs[i].value ? [] : auto ? candidates(g, i) : notes[i];
+    const ds = inputs[i].value ? [] : notes[i];
     c.replaceChildren(...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => Object.assign(document.createElement('span'), { textContent: ds.includes(d) ? d : '' })));
   });
 }
+// ⋯ → Upiši sve bilješke: every empty cell gets all the digits still possible there (from the givens and right
+// entries) as ordinary notes, to add to or take away; Poništi brings the earlier ones back.
 $('candsBtn').onclick = () => {
-  showCands = !showCands;
-  $('candsBtn').ariaPressed = String(showCands);
-  drawCands();
+  const g = knownGrid();
+  undo.push({ k: null, notes });
+  notes = notes.map((n, i) => inputs[i].value ? n : candidates(g, i));
+  idle = 0;
+  clearHint();
+  $('more').close();
+  markConflicts();
 };
 
 // The explanation off (⋯ → Objašnjenje u oblačiću): no bubble at all, Savjet only marks the board. Remembered.

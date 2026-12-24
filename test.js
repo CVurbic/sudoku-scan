@@ -249,7 +249,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await page.evaluate(i => inputs[i].click(), empty);
   await page.click('#padNotes');
   for (const d of ['3', '5']) await page.evaluate(d => [...document.querySelectorAll('#pad button')].find(b => b.textContent === d).click(), d);
-  assert.deepStrictEqual(await page.evaluate(i => [notes[i], sel, cands.classList.contains('mine'), candCells[i].textContent], empty), [[3, 5], empty, true, '35'], 'notes: pencilled in, pad stays');
+  assert.deepStrictEqual(await page.evaluate(i => [notes[i], sel, candCells[i].textContent], empty), [[3, 5], empty, '35'], 'notes: pencilled in, pad stays');
   await page.click('#padNotes');
   const wrongD = await page.evaluate(i => task.solution[i] % 9 + 1, empty);
   await page.evaluate(d => [...document.querySelectorAll('#pad button')].find(b => b.textContent === String(d)).click(), wrongD);
@@ -1336,14 +1336,20 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   assert.deepStrictEqual(await lp.evaluate(() => [live, task.givens.join(''), task.solution.join('')]), [null, PRINTED, solution], 'Potvrdi → task on the home board');
   assert.strictEqual(await home(), PRINTED, 'home board shows the reading');
   assert.deepStrictEqual(await lp.evaluate(() => saved().map(e => e.key)), [solution], 'history: one entry');
-  // Home: candidates on and off; the explanation of a step can be hidden.
+  // Home: all notes filled in, edited like any note, undone; the explanation of a step can be hidden.
   const sheet = async () => { await lp.click('#moreBtn'); await new Promise(r => setTimeout(r, 300)); };
   const unsheet = async () => { await lp.evaluate(() => more.close()); await new Promise(r => setTimeout(r, 300)); };
   await sheet();
   await lp.click('#candsBtn');
-  assert.ok(await lp.evaluate(() => !cands.hidden && [...cands.querySelectorAll('span span')].filter(s => s.textContent).length > 100), 'candidates shown');
-  await lp.click('#candsBtn');
-  assert.ok(await lp.evaluate(() => !paperBtn.hidden && more.open), 'sheet: stays open for its switches; paper check for a scanned sudoku');
+  assert.ok(await lp.evaluate(() => !more.open && !cands.hidden && [...cands.querySelectorAll('span span')].filter(s => s.textContent).length > 100), 'all notes filled in, sheet closed');
+  assert.deepStrictEqual(await lp.evaluate(() => {
+    const k = notes.findIndex(n => n.length > 1), all = notes[k].join(''), d = notes[k][0], put = () => { sel = k; noting = true; setCell(d); noting = false; return candCells[k].textContent; };
+    const res = [put() === all.slice(1), put() === all];
+    undoBtn.click(); undoBtn.click(); undoBtn.click();
+    return [...res, notes.flat().length];
+  }), [true, true, 0], 'notes: one taken out, put back; Poništi takes the fill back');
+  await sheet();
+  assert.ok(await lp.evaluate(() => !paperBtn.hidden), 'paper check for a scanned sudoku');
   await unsheet();
   await lp.click('#hintBtn');
   // Held: see-through, also after the finger slides off the bubble; lifted: back.
