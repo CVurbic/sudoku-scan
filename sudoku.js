@@ -1227,6 +1227,7 @@ function checkSolved() {
     return s;
   }));
   solvedButtons();
+  $('solvedAnalysis').hidden = !state().log?.length;
   const wait = ripple(inputs.map((_, i) => i), 0, 32);   // the whole board ripples across, then the card
   if (!wait) return $('solved').showModal();
   setTimeout(() => celebrated === key && $('solved').showModal(), wait + 200);   // not if the game was left meanwhile
@@ -1293,7 +1294,10 @@ function markConflicts() {
     if (!task.duel) remember(task.solution, task.givens, inputs.map((x, i) => (task.daily ? +x.value === task.solution[i] : x.classList.contains('ok')) ? task.solution[i] : 0),
       task.daily ? { daily: task.daily, level: task.level } : task.random ? { random: true, level: task.level, time: task.elapsed, ...task.drill && { drill: task.drill } } : {});
     const st = state();   // the board as it is, wrong digits and notes too: back after a reload
-    st.values = inputs.map(x => +x.value || 0).join('');
+    const now = inputs.map(x => +x.value || 0).join('');
+    if (!st.log) Object.assign(st, { log: [], base: now });   // for "Analiza" (analiza.js): what changed, and when
+    else for (let i = 0; i < 81; i++) if (now[i] !== st.values[i]) st.log.push([i, +now[i], st.elapsed || 0]);
+    st.values = now;
     st.notes = notes.map(n => n.join(''));
     saveState();
   }

@@ -1456,7 +1456,35 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   assert.deepStrictEqual(sw, ['{"g":"computer"}', '{"2026-11-23":35}', 'phone', 'here'], 'sync: safe keys written mid-game, the newer game elsewhere still wins; no time here: local');
   console.log('sync: unions, better results, solved dailies kept, either order, idempotent, mid-game writes');
   {
-  // Duel: two players in separate storage, the socket faked through node: invite link, both ready, the race, a
+// Analiza: a solved sudoku replayed, a wrong digit and a long stop explained.
+  {
+  const ctx = await cam.createBrowserContext(), p = await ctx.newPage();
+  p.on('pageerror', e => console.log('PAGE ERROR', e.message));
+  await p.setViewport({ width: 390, height: 844 });
+  await p.goto('http://localhost:8768/');
+  await p.evaluate(() => newRandom(0, $('solvedNext')));
+  await p.waitForFunction(() => view === 'game' && task?.random && task.log);
+  await p.evaluate(() => {
+    const blanks = task.givens.map((g, i) => g ? -1 : i).filter(i => i >= 0), put = (i, d) => { sel = i; setCell(d); };
+    put(blanks[0], task.solution[blanks[0]]);
+    put(blanks[1], task.solution[blanks[1]] % 9 + 1);
+    task.elapsed += 100000;
+    for (const i of blanks.slice(1)) put(i, task.solution[i]);
+  });
+  await p.waitForFunction(() => solved.open);
+  await p.click('#solvedAnalysis');
+  const shown = () => p.evaluate(() => [aHead.textContent.split(' ')[0], aWhy.textContent.slice(0, 9), aGrid.querySelectorAll('.bad, .ghost').length]);
+  assert.deepStrictEqual(await p.evaluate(() => [analysis.open, aSum.textContent]), [true, 'Greške: 1 · duži zastoji: 1'], 'analiza: what it found');
+  assert.match((await shown()).join('|'), /^(Greška:|Nagađanje:)\|Upisao si\|1$/, 'analiza: the mistake');
+  await p.click('#aNext');
+  assert.deepStrictEqual(await shown(), ['Zastoj', 'Stajao si', 1], 'analiza: the long stop');
+  await p.evaluate(() => { aRange.value = aRange.max; aRange.oninput(); });
+  assert.deepStrictEqual(await p.evaluate(() => [aWhy.textContent, [...aGrid.children].map(e => e.textContent).join('') === task.solution.join(''), aNext.disabled]), ['Riješeno.', true, true], 'analiza: the end');
+  await ctx.close();
+  console.log('analiza: replay, mistake, long stop, end');
+  }
+
+    // Duel: two players in separate storage, the socket faked through node: invite link, both ready, the race, a
   // winner and both logs, a reload mid-race, a rematch.
   const players = [], room = async () => {
     const ctx = await cam.createBrowserContext(), p = await ctx.newPage(), i = players.length;
@@ -1513,6 +1541,9 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await A.waitForFunction(() => dResult.textContent === 'Pobjeda!');
   const log = p => p.evaluate(() => Object.values(JSON.parse(localStorage.duelLog)).map(e => [e.foe, e.ms < e.foeMs, e.ms > 0 && e.foeMs > 0]));
   assert.deepStrictEqual([await log(A), await log(B)], [[['Ana', true, true]], [['Chris', false, true]]], 'duel: both logs');
+  await A.click('#dAnalysis');
+  assert.ok(await A.evaluate(() => analysis.open && +aRange.max >= duelBlanks() && aGrid.children.length === 81), 'duel: Analiza of my own solve');
+  await A.click('#aClose');
   const score = p => p.evaluate(() => [!dScore.hidden, dTotal.textContent, [...dScoreRow.querySelectorAll('b')].map(b => b.textContent).join(':')]);
   assert.deepStrictEqual([await score(A), await score(B)], [[true, 'Ukupno, 1 duel', '1:0'], [true, 'Ukupno, 1 duel', '0:1']], 'duel: the score on the end card');
   assert.deepStrictEqual(await A.evaluate(() => [localStorage.sudokuTask ?? null, (JSON.parse(localStorage.sudokuHistory || '[]')).length]), [null, 0], 'duel: not a task, not in Povijest');

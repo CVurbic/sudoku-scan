@@ -44,11 +44,21 @@
       <div id="lbLive"><span id="lbPlace"></span><span><b id="lbLine"></b><small id="lbSub"></small></span><b id="lbClock" aria-hidden="true"></b></div></div>
     <ol id="lbList" class="lblist"></ol>
   </div>
+  <button id="solvedAnalysis" hidden>Analiza</button>
   <div id="solvedTomorrow" class="forxw"><span class="cal"></span><span><b></b><small>Nova križaljka u ponoć</small></span></div>
   <div class="row"><button id="solvedMenu" autofocus>Izbornik</button><button id="solvedNext" hidden>Nova igra</button><button id="solvedClose">Zatvori</button>
     <button id="solvedLevel" hidden><span data-stairs="0"></span><span></span></button>
     <button id="solvedShare" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M5 13v6h14v-6"/></svg><span></span></button></div>
   <p id="solvedFor" class="fortango">♥ za U</p>
+</dialog>
+<dialog id="analysis" aria-labelledby="aTitle">
+  <div class="ahead"><h2 id="aTitle">Kako si riješio</h2><b id="aTime"></b></div>
+  <p id="aSum"></p>
+  <div id="aGrid" class="dboard" role="img"></div>
+  <div class="atl"><span id="aMarks"></span><input type="range" id="aRange" min="0" value="0" aria-label="Potez"></div>
+  <div class="anav"><button id="aPrev">‹ Prethodni</button><button id="aNext">Sljedeći ›</button></div>
+  <div class="abox" aria-live="polite"><b id="aHead"></b><p id="aWhy"></p></div>
+  <button id="aClose">Zatvori</button>
 </dialog>
 <dialog id="about" aria-labelledby="aboutTitle">
   <h2 id="aboutTitle">O aplikaciji</h2>
@@ -456,6 +466,7 @@
     <h2 id="dResult" role="status"></h2>
     <p id="dResultSub"></p>
     <div id="dTimes"><div><span></span><b></b></div><div><span></span><b></b></div></div>
+    <button id="dAnalysis" class="dbtn" hidden>Analiza</button>
   </div>
   <div class="dcard" id="dWatchCard" hidden>
     <div class="dwatch foe"><span class="dav" id="dWAv"></span><div class="dwt"><b id="dWFoe"></b><small id="dWN"></small></div><span id="dWLive" class="dlive">Uživo</span><span id="dWClock" class="dclock"></span></div>
@@ -505,6 +516,7 @@
 <script src="mj.js"></script>
 <script src="krizaljka.js"></script>
 <script src="duel.js"></script>
+<script src="analiza.js"></script>
 <script src="sync.js"></script>   <!-- the signed-in progress on the server (after app.js: the tokens) -->
 <script>
 // The saved game, now that everything it needs exists, as it was left. Back where the user was: the

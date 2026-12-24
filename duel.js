@@ -40,7 +40,7 @@ function duelConnect() {
 // A round's clean slate.
 function duelRound(givens, solution, level, round) {
   duelWatching = duelCompare = false;
-  Object.assign(duel, { givens, solution, level, round, ready: false, start: null, ms: null, values: '0'.repeat(81), notes: [], elapsed: 0 });
+  Object.assign(duel, { givens, solution, level, round, ready: false, start: null, ms: null, values: '0'.repeat(81), notes: [], elapsed: 0, log: undefined });
   duelSent = '';
 }
 
@@ -278,6 +278,7 @@ function duelShow() {
   $('dResult').textContent = !his ? 'Prvi na cilju!' : tie ? 'Izjednačeno' : won ? 'Pobjeda!' : `${foe}: brže`;
   $('dResultSub').textContent = !his ? `${foe} još rješava: ${f?.filled ?? 0} od ${duelBlanks()}.`
     : `Razlika ${(Math.abs(his - duel.ms) / 1000).toFixed(2).replace('.', ',')} s.`;
+  $('dAnalysis').hidden = !duel.log?.length;
   const [a, b] = $('dTimes').children;
   a.className = won && !tie ? 'win' : '';
   b.className = !won && !tie ? 'win' : '';
