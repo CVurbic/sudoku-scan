@@ -23,7 +23,7 @@ function duelPush(topic, event, payload) {
 }
 function duelSend() {
   if (!duel) return;
-  duelPush('realtime:duel-' + duel.duel, 'broadcast', { type: 'broadcast', event: 's', payload: { id: duel.me, name: duelName(), level: duel.level,
+  duelPush('realtime:duel-' + duel.duel, 'broadcast', { type: 'broadcast', event: 's', payload: { id: duel.me, u: authGet()?.id, name: duelName(), level: duel.level,
     round: duel.round, givens: duel.givens.join(''), ready: duel.ready, filled: duelFilled(), ms: duel.ms,
     values: duelFoe()?.ms && !duel.ms ? duel.values : undefined,
     notes: duelFoe()?.ms && !duel.ms ? duel.notes : undefined,
@@ -63,6 +63,7 @@ function duelHear(m) {
     values: /^\d{81}$/.test(m.values) ? m.values : null,
     notes: Array.isArray(m.notes) && m.notes.length === 81 && m.notes.every(n => typeof n === 'string' && /^[1-9]{0,9}$/.test(n)) ? m.notes : null,
     num: Number.isInteger(m.num) && m.num > 0 && m.num < 10 ? m.num : 0 };
+  if (m.u && duel.befriended !== m.u) befriendLater(duel.befriended = String(m.u), duel.foe.name);   // played live = friends
   if (duel.foe.ms && duel.start && !duel.ms && m.round === duel.round && duel.foe.told !== m.round) {
     duel.foe.told = m.round;
     say(`*${duelFoeName()}*: riješeno za ${duelClock(duel.foe.ms)}. Dovrši i ti!`);
@@ -456,8 +457,8 @@ $('dWatch').onclick = () => { duelWatching = true; duelShow(); };
 $('dWBack').onclick = () => { duelWatching = duelCompare = false; duelShow(); };
 $('dWCmp').onclick = () => { duelCompare = !duelCompare; duelShow(); };
 $('dQuit').onclick = duelQuit;
-// --- Izazovi po računu (notes/izazovi.sql): whoever opens my challenge link signed in becomes a friend (both
-// ways); friends get the next ones straight to their account and see them on Igre, and the result comes back.
+// --- Izazovi po računu (notes/izazovi.sql): whoever opens my challenge link signed in, or plays a live duel
+// with me, becomes a friend (both ways); friends get the next ones straight to their account and see them on Igre, and the result comes back.
 // Signed out, offline or without the tables: links, as before. ---
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 let friends = [], inboxRows = [];

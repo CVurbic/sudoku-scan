@@ -1558,6 +1558,9 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await q.waitForFunction(() => view === 'game' && task.duel && count.hidden && !paused, { timeout: 10000 });
   await q.evaluate(() => duel.givens.forEach((g, i) => { if (!g) { sel = i; setCell(duel.solution[i]); } }));
   await q.waitForFunction(() => view === 'duel' && !dEnd.hidden && dGo.hidden && calls.some(c => c[0] === 'PATCH' && c[2].reply_ms > 0), { timeout: 10000 });
+  // A live duel makes friends too.
+  await q.evaluate(u => { duel.foe = null; duelHear({ id: 'zzzzzz', u, name: 'Ana', round: duel.round, level: duel.level, givens: duel.givens.join('') }); }, U(3));
+  await q.waitForFunction(u => calls.some(c => c[1] === 'rpc/befriend' && c[2].other === u && c[2].other_name === 'Ana'), { timeout: 10000 }, U(3));
   await fake(p, U(1), [{ ...row, id: U(9), from_id: U(1), reply_ms: row.ms + 60000, created_at: new Date().toISOString() }]);
   await p.evaluate(() => { friends.close?.(); document.querySelectorAll('dialog[open]').forEach(d => d.close()); go('games'); });
   await p.waitForSelector('#inbox .x', { visible: true });
