@@ -317,7 +317,7 @@ function gameHead() {
   $('gameSide').textContent = !task ? `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'broj' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? 'broja' : 'brojeva'}`
     : task.daily ? new Date(task.daily + 'T12:00').toLocaleDateString('hr', { day: 'numeric', month: 'numeric' }) : '';
 }
-const gameKind = () => task.duel ? 'Duel' : task.drill ? 'Vježba' : task.random ? 'Nova igra' : task.daily ? 'Dnevni' : 'Skenirani sudoku';
+const gameKind = () => task.duel ? task.ghost ? 'Izazov' : 'Duel' : task.drill ? 'Vježba' : task.random ? 'Nova igra' : task.daily ? 'Dnevni' : 'Skenirani sudoku';
 
 // Candidates: in every empty cell the digits still possible there (from the givens and right entries).
 let showCands = false, showTwos = false;   // showTwos: a drill's cells with two digits left marked (pairs and Y-Wing start there)
@@ -1228,6 +1228,7 @@ function checkSolved() {
   }));
   solvedButtons();
   $('solvedAnalysis').hidden = !state().log?.length;
+  $('solvedChallenge').hidden = !(task.random || task.daily) || state().base !== task.givens.join('');   // a whole recording, on a clock
   const wait = ripple(inputs.map((_, i) => i), 0, 32);   // the whole board ripples across, then the card
   if (!wait) return $('solved').showModal();
   setTimeout(() => celebrated === key && $('solved').showModal(), wait + 200);   // not if the game was left meanwhile
@@ -1577,6 +1578,7 @@ function openShared() {
   const sols = g && g.length === 81 && g.filter(Boolean).length >= 17 ? solve(g) : [];
   if (sols.length !== 1) { go('menu'); say('Ovaj link ne vodi na ispravan sudoku.', Infinity); return true; }
   const vs = q.get('vs');
+  if (q.get('iz')) { duelGhost(g, sols[0], q.get('iz'), q.get('od')); return true; }
   if (/^[a-z0-9]{6}$/i.test(vs)) { duelJoin(g, sols[0], vs); return true; }
   const key = sols[0].join(''), e = saved().find(x => x.key === key);
   if (task?.solution.join('') === key) { go('game'); if (task.daily && !daily.solvedAt) openDaily(task.level, task.daily); }

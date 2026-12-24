@@ -1486,7 +1486,31 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   assert.deepStrictEqual(await shown(), ['Zastoj', 'Stajao si', 1], 'analiza: the long stop');
   await p.evaluate(() => { aRange.value = aRange.max; aRange.oninput(); });
   assert.deepStrictEqual(await p.evaluate(() => [aWhy.textContent, [...aGrid.children].map(e => e.textContent).join('') === task.solution.join(''), aNext.disabled]), ['Riješeno.', true, true], 'analiza: the end');
+  // Izazov: the same sudoku from the link, the sender's recording in the other lane.
+  await p.evaluate(() => { window.shared = null; navigator.share = async d => { window.shared = d; }; localStorage.duelName = 'Chris'; });
+  await p.click('#aClose');
+  await p.click('#solvedChallenge');
+  const sent = await p.evaluate(() => window.shared), givens = await p.evaluate(() => task.givens.join('')), ms = await p.evaluate(() => state().elapsed);
+  assert.match(sent.url, /\?s=[0-9a-z]+&iz=[-0-9a-z.]+&od=Chris$/, 'izazov: the link');
+  const r = await (await cam.createBrowserContext()).newPage();
+  r.on('pageerror', e => console.log('PAGE ERROR', e.message));
+  await r.setViewport({ width: 390, height: 844 });
+  await r.goto(sent.url.replace(/^https?:\/\/[^/]+/, 'http://localhost:8768'));
+  await r.waitForFunction(() => view === 'duel' && !dLobby.hidden);
+  assert.deepStrictEqual(await r.evaluate(() => [dTitle.textContent.split(' ')[0], dGo.textContent, dFoe.textContent, duel.givens.join(''), duel.ghost.ms, duelSock]),
+    ['Izazov', 'Kreni', 'Chris', givens, Math.round(ms / 100) * 100, null], 'izazov: the invitation');
+  await r.click('#dGo');
+  await r.waitForFunction(() => view === 'game' && task.duel && count.hidden && !paused, { timeout: 10000 });
+  await r.evaluate(() => { duel.start -= duel.ghost.ms + 5000; });
+  await r.waitForFunction(() => race.children[1].querySelector('b').textContent.includes(':'));
+  await r.evaluate(() => duel.givens.forEach((g, i) => { if (!g) { sel = i; setCell(duel.solution[i]); } }));
+  await r.waitForFunction(() => view === 'duel' && !dEnd.hidden, { timeout: 10000 });
+  assert.deepStrictEqual(await r.evaluate(() => [dResult.textContent, dGo.textContent]), ['Chris: brže', 'Javi rezultat'], 'izazov: the end');
+  await r.goto('http://localhost:8768/?s=' + new URL(sent.url).searchParams.get('s') + '&iz=1.2.zz');
+  await r.waitForFunction(() => msg.textContent === 'Ovaj izazov nije ispravan.');
+  await r.browserContext().close();
   await ctx.close();
+  console.log('izazov: link, recording, race, result, bad link');
   console.log('analiza: replay, mistake, long stop, end');
   }
 

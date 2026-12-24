@@ -1425,8 +1425,8 @@ canvas { max-width: 100%; }
 #techs #twosBtn[aria-pressed="true"] { border-color: var(--hue); background: var(--hue); color: var(--on-primary); }
 
 /* Analiza (analiza.js): after a solved sudoku, the solve replayed with its mistakes and long stops. */
-#solvedAnalysis { width: 100%; margin-bottom: var(--gap); }
-#solved:not([class=""]) #solvedAnalysis { display: none; }   /* the other games share the card */
+#solvedAnalysis, #solvedChallenge { width: 100%; margin-bottom: var(--gap); }
+#solved:not([class=""]) :is(#solvedAnalysis, #solvedChallenge) { display: none; }   /* the other games share the card */
 #analysis { width: min(94vw, 440px); max-height: 94dvh; padding: 18px 16px; border: 0; border-radius: 20px; background: var(--surface); color: var(--text); }
 #analysis::backdrop { background: rgb(0 0 0 / .45); }
 .ahead { display: flex; align-items: baseline; justify-content: space-between; gap: var(--gap); }
@@ -1453,3 +1453,4 @@ canvas { max-width: 100%; }
 .abox { height: 150px; overflow-y: auto; margin-bottom: 10px; padding: 12px; border-radius: var(--radius); background: var(--control); }
 .abox p { margin: 4px 0 0; font-size: 15px; line-height: 1.45; white-space: pre-line; }
 #aClose { width: 100%; min-height: 48px; }
+#dAnalysis { width: 100%; margin-top: var(--gap); }

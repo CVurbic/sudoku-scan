@@ -31,6 +31,7 @@ function duelSend() {
 }
 function duelConnect() {
   duelSock?.close();
+  if (duel.ghost) return void (duelSock = null);   // an Izazov plays a recording: nothing to talk to
   const s = duelSock = new WebSocket(DUEL_WS);
   s.onopen = () => { duelPush('realtime:duel-' + duel.duel, 'phx_join', { config: { broadcast: { self: false }, private: false } }); duelSend(); };
   s.onmessage = e => { try { const m = JSON.parse(e.data); if (s === duelSock && m.event === 'broadcast') duelHear(m.payload.payload); } catch (err) { console.error(err); } };
@@ -70,9 +71,51 @@ function duelHear(m) {
   duelStep();
 }
 
+// Izazov: a duel against someone's recorded solve, from a link (&iz=steps&od=name). A step is a cell filled
+// ("-": erased), written as the tenths of a second since the step before, in base 36.
+function ghostSteps(givens, log) {
+  const full = new Set(), out = [];
+  let last = 0;
+  for (const [i, d, t] of log) {
+    if (givens[i] || !!d === full.has(i)) continue;
+    d ? full.add(i) : full.delete(i);
+    const at = Math.round(t / 100);
+    out.push((d ? '' : '-') + (at - last).toString(36));
+    last = at;
+  }
+  return out.join('.');
+}
+// → [[ms, cells filled by then]], or null: a link is outside input.
+function ghostRun(s, blanks) {
+  if (!/^-?[0-9a-z]{1,6}(\.-?[0-9a-z]{1,6}){0,300}$/.test(s)) return null;
+  let at = 0, n = 0;
+  const run = s.split('.').map(x => [at += parseInt(x.replace('-', ''), 36) * 100, n += x[0] === '-' ? -1 : 1]);
+  return n === blanks ? run : null;
+}
+function duelGhost(givens, solution, steps, name) {
+  const run = ghostRun(steps, givens.filter(d => !d).length);
+  if (!run) { go('menu'); return say('Ovaj izazov nije ispravan.', Infinity); }
+  if (duel?.ghost?.steps !== steps) {
+    duelOpen('iz' + Date.now().toString(36), givens, solution,
+      Math.min(2, Math.max(0, LEVELS.indexOf(diffLevel(difficulty(givens, solution))))), { steps, run, ms: run.at(-1)[0], name: String(name || 'Prijatelj').slice(0, 20) });
+  }
+  go('duel');
+}
+// The recording as the friend, at this moment of my solve (once I am done: their whole time).
+function ghostPlay() {
+  const g = duel?.ghost;
+  if (!g) return;
+  const t = duel.ms ? Infinity : duel.start ? Date.now() - duel.start : -1, done = t >= g.ms;
+  let filled = 0;
+  for (const [at, n] of g.run) { if (at > t) break; filled = n; }
+  duel.foe = { id: 'ghost', name: g.name, round: 0, ready: true, filled, ms: done ? g.ms : null, seen: Date.now(), values: null, notes: null, num: 0, told: duel.foe?.told };
+  if (done && !duel.ms && !duel.foe.told) { duel.foe.told = true; say(`*${g.name}*: riješeno za ${duelClock(g.ms)}. Dovrši i ti!`); }
+}
+
 // Both ready → the start, 3 s ahead. Then everything that shows it.
 function duelStep() {
   if (!duel) return;
+  ghostPlay();
   if (!duel.start && duel.ready && duelFoe()?.ready) {
     duel.start = Date.now() + 3000;
     duelBoard();
@@ -140,6 +183,7 @@ function duelBoard() {
 
 // The clock and the countdown; the race on the board.
 function duelTick() {
+  ghostPlay();
   if (!duel?.start) return duelShow();
   const left = duel.start - Date.now(), on = task === duel && left > 0;
   $('count').hidden = !on;
@@ -244,7 +288,11 @@ function duelShow() {
   $('dLobby').hidden = phase !== 'lobby';
   $('dEnd').hidden = phase !== 'end';
   $('dName').hidden = phase === 'end';
-  $('dAlt').hidden = phase !== 'lobby';
+  const ghost = duel?.ghost;
+  $('dAlt').hidden = phase !== 'lobby' || !!ghost;
+  $('dQuit').textContent = ghost ? 'Izađi iz izazova' : 'Izađi iz duela';
+  $('dLobby').querySelector('.dkod').hidden = !!ghost;
+  $('dLobby').querySelector('p').textContent = ghost ? `${ghost.name} te izaziva. Dok rješavaš, vidiš njihov napredak, bez brojeva.` : 'Kreće kad ste oboje spremni.';
   $('dQuit').hidden = phase === 'new';
   $('dScore').hidden = phase !== 'end';
   $('dFriends').hidden = true;
@@ -257,19 +305,20 @@ function duelShow() {
   if (watching) return;
   if (phase === 'new') duelFriends();
   [...$('dLv').children].forEach((b, i) => b.ariaPressed = String(i === duelLvl));
-  $('dGo').textContent = phase === 'new' ? 'Pošalji poziv' : phase === 'end' ? 'Revanš' : duel.ready ? 'Čekamo prijatelja…' : 'Spreman';
+  $('dGo').textContent = phase === 'new' ? 'Pošalji poziv' : phase === 'end' ? ghost ? 'Javi rezultat' : 'Revanš' : ghost ? 'Kreni' : duel.ready ? 'Čekamo prijatelja…' : 'Spreman';
   $('dGo').disabled = phase === 'lobby' && duel.ready;
   if (phase === 'new') return;
   const name = duelName() || 'Ti', foe = duelFoeName(), f = duelFoe();
   if (phase === 'lobby') {
     const here = duel.foe && Date.now() - duel.foe.seen < 8000;
-    $('dTitle').textContent = `Duel · ${LEVELS[duel.level][1]}`;
+    $('dTitle').textContent = `${ghost ? 'Izazov' : 'Duel'} · ${LEVELS[duel.level][1]}`;
     $('dKod').textContent = duel.duel;
     $('dMe').textContent = name;
     $('dFoe').textContent = foe;
     for (const [el, who, ready, there, away] of [[$('dMeS'), name, duel.ready, true, ''], [$('dFoeS'), foe, f?.ready, here, duel.foe ? 'Nema veze' : 'Čekamo…']]) {
       el.textContent = !there ? away : ready ? 'Spreman ✓' : 'Ovdje je';
       el.classList.toggle('ok', !!(there && ready));
+      if (ghost && el === $('dFoeS')) el.textContent = `Riješeno za ${duelClock(ghost.ms)}`;
       el.parentElement.querySelector('.dav').textContent = who[0].toUpperCase();
     }
     return;
@@ -300,10 +349,10 @@ function duelShow() {
 }
 
 const duelLink = () => `${shareLink(duel.givens)}&vs=${duel.duel}`;
-async function duelInvite() {
-  const url = duelLink(), text = `Sudoku duel (${LEVELS[duel.level][1]}): isti sudoku, tko će brže? Kod: ${duel.duel}`;
+const duelInvite = () => duelShare(duelLink(), `Sudoku duel (${LEVELS[duel.level][1]}): isti sudoku, tko će brže? Kod: ${duel.duel}`);
+async function duelShare(url, text) {
   if (navigator.share) try { return await navigator.share({ title: 'Sudoku Scan', text, url }); } catch (e) { if (e.name === 'AbortError') return; }
-  try { await navigator.clipboard.writeText(url); say('Link je kopiran. Pošalji ga prijatelju.'); }
+  try { await navigator.clipboard.writeText(`${text}\n${url}`); say('Kopirano. Pošalji prijatelju.'); }
   catch { say(url, Infinity); }
 }
 const duelId = () => Math.random().toString(36).slice(2, 8).padEnd(6, '0');
@@ -313,8 +362,8 @@ const DUEL_CODE = /^[LST][A-Z0-9]{5}$/;
 const duelCode = lvl => 'LST'[lvl] + Array.from({ length: 5 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.random() * 31 | 0]).join('');
 const duelSeed = code => makeDaily('d' + code, 'LST'.indexOf(code[0]));
 
-function duelOpen(code, givens, solution, level) {
-  duel = { duel: code, me: duelId(), foe: null };
+function duelOpen(code, givens, solution, level, ghost) {
+  duel = { duel: code, me: duelId(), foe: null, ghost };
   duelRound(givens, solution, level, 0);
   duelSave();
   duelConnect();
@@ -343,6 +392,8 @@ $('dName').oninput = () => { try { localStorage.duelName = $('dName').value.trim
 $('dName').onchange = duelSend;
 $('dGo').onclick = async () => {
   const btn = $('dGo');
+  if (duel?.ghost && duel.ms) return duelShare(location.origin + location.pathname,
+    `Sudoku izazov: riješio sam za ${duelClock(duel.ms)}, a ${duel.ghost.name} za ${duelClock(duel.ghost.ms)}.`);
   if (duel && !duel.start) { duel.ready = true; duelSend(); return duelStep(); }
   btn.disabled = true;
   btn.textContent = 'Pripremam…';
@@ -396,6 +447,9 @@ $('dWatch').onclick = () => { duelWatching = true; duelShow(); };
 $('dWBack').onclick = () => { duelWatching = duelCompare = false; duelShow(); };
 $('dWCmp').onclick = () => { duelCompare = !duelCompare; duelShow(); };
 $('dQuit').onclick = duelQuit;
+// The solved card's "Izazovi prijatelja": this sudoku with my solve's recording.
+$('solvedChallenge').onclick = () => duelShare(`${shareLink(task.givens)}&iz=${ghostSteps(task.givens, state().log)}&od=${encodeURIComponent(duelName())}`,
+  `Sudoku izazov (${LEVELS[task.level][1]}): riješio sam za ${clock(state().elapsed)}. Možeš li brže?`);
 
 setInterval(duelTick, 200);
 // The hundredths run: only the clock on show, between the ticks.
