@@ -686,7 +686,7 @@ $('more').onclick = e => e.target === $('more') && $('more').close();
 // Dragged down it follows the finger (upward only with friction); far or fast enough, it closes, else it
 // snaps back. Only the first finger counts; a move under 8 px is still a tap on an item.
 let drag = null;   // { id: pointer, y, t: start, dy, on: dragging }
-const sheet = document.querySelector('.sheet');
+const sheet = document.querySelector('#more .sheet');
 sheet.onpointerdown = e => { drag ??= { id: e.pointerId, y: e.clientY, t: e.timeStamp, dy: 0, on: false }; };
 sheet.onpointermove = e => {
   if (drag?.id !== e.pointerId) return;

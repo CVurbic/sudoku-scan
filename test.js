@@ -1552,7 +1552,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   assert.deepStrictEqual(await q.evaluate(() => calls.find(c => c[1] === 'rpc/befriend')?.[2]), { other: U(1), my_name: 'a', other_name: 'Chris' }, 'izazov po računu: the link made friends');
   await q.evaluate(() => go('games'));
   await q.waitForSelector('#inbox .go', { visible: true });
-  await q.click('#inbox .go');
+  await q.evaluate(() => document.querySelector('#inbox .go').click());
   await q.waitForFunction(() => view === 'duel' && !dLobby.hidden);
   await q.click('#dGo');
   await q.waitForFunction(() => view === 'game' && task.duel && count.hidden && !paused, { timeout: 10000 });
@@ -1566,10 +1566,10 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await p.waitForFunction(() => !dPals.hidden && dPals.textContent.startsWith('Ostali'));
   await q.evaluate(u => { friends = [{ friend_id: u, name: 'Chris' }]; palConnect(); }, U(1));
   await p.waitForFunction(() => dPals.textContent.startsWith('Sada online') && dPals.querySelector('.live'), { timeout: 30000 });
-  await p.click('#dPals .live');
+  await p.evaluate(() => dPals.querySelector('.live').click());   // the list redraws under puppeteer's pointer
   await q.waitForFunction(() => /Chris te zove uživo/.test(document.getElementById('inbox').textContent), { timeout: 10000 });
   await q.evaluate(() => { say(''); go('games'); });
-  await q.click('#inbox .go');
+  await q.evaluate(() => document.querySelector('#inbox .go').click());
   await q.waitForFunction(() => view === 'duel' && !dLobby.hidden);
   assert.strictEqual(await q.evaluate(() => duel.duel), await p.evaluate(() => duel.duel), 'prijatelji: live, the same duel');
   await p.evaluate(() => duelQuit());
@@ -1578,7 +1578,9 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await p.evaluate(() => { calls.length = 0; go('menu'); duelBtn.click(); });
   await p.waitForFunction(() => view === 'duel' && !dPals.hidden && dPals.querySelector('button'));   // the list redraws as friends come online
   await p.evaluate(() => [...dPals.querySelectorAll('button')].find(b => b.textContent === 'Izazovi').click());
-  await p.waitForFunction(() => view === 'game' && task.challenge && task.log);
+  assert.ok(await p.evaluate(() => lvPick.open && lvTitle.textContent === 'Izazov za: Marko'), 'prijatelji: the level is asked');
+  await p.evaluate(() => lvKeys.children[0].click());
+  await p.waitForFunction(() => view === 'game' && task.challenge && task.log && task.level === 0 && !lvPick.open);
   // Odustani: called off, an ordinary game; then once more, to send it.
   p.on('dialog', d => d.accept());
   await p.evaluate(() => giveUp.click());   // the starting toast lies over the name row
@@ -1586,6 +1588,8 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await p.evaluate(() => { go('menu'); duelBtn.click(); });
   await p.waitForFunction(() => view === 'duel' && !dPals.hidden && dPals.querySelector('button'));   // the list redraws as friends come online
   await p.evaluate(() => [...dPals.querySelectorAll('button')].find(b => b.textContent === 'Izazovi').click());
+  assert.ok(await p.evaluate(() => lvPick.open && lvTitle.textContent === 'Izazov za: Marko'), 'prijatelji: the level is asked');
+  await p.evaluate(() => lvKeys.children[1].click());
   await p.waitForFunction(() => view === 'game' && task.challenge && task.log);
   await p.evaluate(() => task.givens.forEach((g, i) => { if (!g) { sel = i; setCell(task.solution[i]); } }));
   await p.waitForFunction(() => solved.open && /Izazov poslan: Marko/.test(solvedText.textContent) && calls.some(c => c[0] === 'POST' && c[1] === 'challenges' && c[2].steps.startsWith('_')), { timeout: 10000 });

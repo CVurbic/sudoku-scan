@@ -641,11 +641,23 @@ async function palLive(f, btn) {
   duelShow();
   palSay(f.friend_id, { t: 'invite', code });
 }
-async function palChallenge(f, btn) {
-  const lvl = await palLevel(btn), p = makeDaily('r' + Math.random(), lvl);
-  startGame(p, lvl, { challenge: { to_id: f.friend_id, to_name: f.name } });
-  say(`Riješi sada. Kad završiš, šalje se samo: *${f.name}*.`, 6000);
-  palsSig = '';   // the buttons come back fresh
+function palChallenge(f) {   // the level is asked here: the picker on top of the screen is for Uživo and invitations
+  $('lvTitle').textContent = `Izazov za: ${f.name}`;
+  const keys = [...$('lvKeys').children];
+  keys.forEach((btn, lvl) => btn.onclick = async () => {
+    const t = btn.querySelector('b'), label = t.textContent;
+    keys.forEach(k => k.disabled = true);
+    t.textContent = 'Pripremam…';
+    await new Promise(r => setTimeout(r, 30));
+    const p = $('lvPick').open && makeDaily('r' + Math.random(), lvl);   // closed meanwhile: called off
+    keys.forEach(k => k.disabled = false);
+    t.textContent = label;
+    if (!p) return;
+    $('lvPick').close();
+    startGame(p, lvl, { challenge: { to_id: f.friend_id, to_name: f.name } });
+    say(`Riješi sada. Kad završiš, šalje se samo: *${f.name}*.`, 6000);
+  });
+  $('lvPick').showModal();
 }
 // The duel screen's friends: who is online first, to play now; anyone to challenge.
 function palsShow() {
@@ -661,7 +673,7 @@ function palsShow() {
     ul.append(...list.map(f => {
       const s = stats.find(x => x.name.toLowerCase() === f.name.toLowerCase()), on = palOnline(f);
       const ch = cel('button', { textContent: 'Izazovi', className: on ? '' : 'go' }), live = cel('button', { textContent: 'Uživo', className: 'go live' });
-      ch.onclick = () => palChallenge(f, ch);
+      ch.onclick = () => palChallenge(f);
       live.onclick = () => palLive(f, live);
       const li = cardRow(f.name, f.name, s ? `ti ${s.won} : ${s.lost}` : 'Još bez rezultata', ...on ? [live, ch] : [ch]);
       li.classList.toggle('on', on);
@@ -696,6 +708,7 @@ $('giveUp').onclick = () => {
   duelQuit();
   if (cid) inbox();
 };
+$('lvPick').onclick = e => e.target === $('lvPick') && $('lvPick').close();
 $('solvedChallenge').onclick = friendsShow;
 $('frLink').onclick = challengeLink;   // straight from the tap: navigator.share needs it
 $('frClose').onclick = () => $('friends').close();

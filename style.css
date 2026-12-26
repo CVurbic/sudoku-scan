@@ -639,14 +639,14 @@ button:disabled, #file:disabled + label[for="file"].btn { background: var(--rais
   border-right: 1px solid var(--control); border-bottom: 1px solid var(--control); transform: rotate(45deg); }
 
 /* ⋯: a bottom sheet with the rare things. Slides up, a little faster down. */
-#more { width: min(100%, 520px); max-width: none; margin: auto auto 0; padding: 0; border: 0; border-radius: 16px 16px 0 0;
+#more, #lvPick { width: min(100%, 520px); max-width: none; margin: auto auto 0; padding: 0; border: 0; border-radius: 16px 16px 0 0;
   background: var(--surface); color: var(--text); box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.25);
   transform: translateY(100%); transition: transform .18s cubic-bezier(0.32, 0.72, 0, 1), overlay .18s allow-discrete, display .18s allow-discrete; }
-#more[open] { transform: none; transition-duration: .24s; }
-@starting-style { #more[open] { transform: translateY(100%); } }
-#more::backdrop { background: rgba(0, 0, 0, 0); transition: background-color .18s, overlay .18s allow-discrete, display .18s allow-discrete; }
-#more[open]::backdrop { background: rgba(0, 0, 0, 0.45); }
-@starting-style { #more[open]::backdrop { background: rgba(0, 0, 0, 0); } }
+#more[open], #lvPick[open] { transform: none; transition-duration: .24s; }
+@starting-style { #more[open], #lvPick[open] { transform: translateY(100%); } }
+#more::backdrop, #lvPick::backdrop { background: rgba(0, 0, 0, 0); transition: background-color .18s, overlay .18s allow-discrete, display .18s allow-discrete; }
+#more[open]::backdrop, #lvPick[open]::backdrop { background: rgba(0, 0, 0, 0.45); }
+@starting-style { #more[open]::backdrop, #lvPick[open]::backdrop { background: rgba(0, 0, 0, 0); } }
 .sheet { display: flex; flex-direction: column; padding: 8px 8px calc(16px + env(safe-area-inset-bottom)); touch-action: none; }   /* a drag moves the sheet, not the page */
 .grab { width: 36px; height: 4px; margin: 0 auto 8px; border-radius: 2px; background: var(--control); }
 .sheet button { justify-content: space-between; gap: 12px; min-height: 52px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; text-align: left; }
@@ -657,6 +657,11 @@ button:disabled, #file:disabled + label[for="file"].btn { background: var(--rais
 #themeName { display: flex; align-items: baseline; gap: 8px; margin: 4px 12px 10px; font-weight: 600; }
 #themePick { display: flex; flex-wrap: wrap; gap: 12px; padding: 0 12px 12px; }
 .sheet #themePick button { min-height: 0; width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 50%; }
+#lvTitle { margin: 8px 8px 12px; font-size: 18px; }
+#lvKeys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
+.sheet #lvKeys button { flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 88px; border: 1px solid var(--line); }
+.sheet #lvKeys .stairs { flex-direction: row; }
+.sheet form button { width: 100%; justify-content: center; }
 #themePick i { width: 40px; height: 40px; border-radius: 50%; outline: 1px solid rgb(0 0 0 / .14); outline-offset: -1px; transition: transform .14s ease-out; }
 #themePick button:active i { transform: scale(.9); }
 #themePick [aria-checked="true"] i { outline: 2px solid var(--text); outline-offset: 2px; }
@@ -1209,9 +1214,9 @@ canvas { max-width: 100%; }
   .mt, .mt.gone { transition: opacity .15s, visibility 0s .15s; transform: none; }
   #mb > i.hold::after { animation: none; --p: 1; }
   #toast, #toast.on { transform: none !important; }   /* over the desktop placement too */
-  #more, #more[open], #live video, #live canvas { transform: none; }
-  #more, #live video, #live canvas, .diffpill .dfill, .sw, .sw::after { transition: none; }
-  @starting-style { #more[open] { transform: none; } }
+  #more, #more[open], #lvPick, #lvPick[open], #live video, #live canvas { transform: none; }
+  #more, #lvPick, #live video, #live canvas, .diffpill .dfill, .sw, .sw::after { transition: none; }
+  @starting-style { #more[open], #lvPick[open] { transform: none; } }
   button:active, .btn:active { transform: none; }
   .lblist li { animation-name: fade; }
 }
