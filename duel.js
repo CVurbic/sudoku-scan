@@ -94,7 +94,7 @@ function ghostRun(s, blanks) {
   const run = s.split('.').map(x => [at += parseInt(x.replace('-', ''), 36) * 100, n += x[0] === '-' ? -1 : 1]);
   return n === blanks ? run : null;
 }
-const recording = () => (task.daily ? '' : '_') + ghostSteps(task.givens, state().log);   // the daily is solved alone
+const recording = () => (solo() ? '' : '_') + ghostSteps(task.givens, state().log);   // '_': solved with help
 function duelGhost(givens, solution, steps, name, cid) {   // cid: sent to my account (inbox), not by link
   const help = steps.startsWith('_'), run = ghostRun(steps.slice(+help), givens.filter(d => !d).length);
   if (!run) { go('menu'); return say('Ovaj izazov nije ispravan.', Infinity); }
@@ -315,7 +315,7 @@ function duelShow() {
   if (watching) return;
   if (phase === 'new') duelFriends();
   palsShow();
-  $('dNew').querySelector('p').textContent = friends.length ? 'Uživo: istovremeno, bez Savjeta. Izazov: svatko kad stigne, s pomoći.' : 'Isti sudoku, oboje krećete istovremeno. Bez Savjeta.';
+  $('dNew').querySelector('p').textContent = friends.length ? 'Uživo: istovremeno. Izazov: svatko kad stigne. Oboje bez pomoći.' : 'Isti sudoku, oboje krećete istovremeno. Bez Savjeta.';
   [...$('dLv').children].forEach((b, i) => b.ariaPressed = String(i === duelLvl));
   $('dGo').textContent = phase === 'new' ? friends.length ? 'Netko novi: pošalji poziv' : 'Pošalji poziv' : phase === 'end' ? ghost ? 'Javi rezultat' : 'Revanš' : ghost ? 'Kreni' : duel.ready ? 'Čekamo prijatelja…' : 'Spreman';
   $('dGo').disabled = phase === 'lobby' && duel.ready;
@@ -700,7 +700,9 @@ $('giveUp').onclick = () => {
     if (!confirm(`Otkazati izazov za: ${task.challenge.to_name}? Sudoku ostaje kao obična igra.`)) return;
     delete task.challenge;
     saveState();
-    return gameHead();
+    showTask();   // an ordinary game: its help is back
+    restore(task);
+    return markConflicts();
   }
   if (!confirm(duel.ghost ? 'Odustati od izazova?' : 'Odustati od duela?')) return;
   const cid = duel.ghost?.cid;

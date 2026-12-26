@@ -163,7 +163,7 @@ let paused = false;   // the board under the veil (pause): see pause()
 
 // Where the board's progress (values, notes, elapsed) is kept: today's daily in its day, any other task in itself.
 const state = () => task.daily ? daily : task;
-const solo = () => !!(task?.daily || task?.duel && !task.ghost?.help);   // no help, nothing judged (an Izazov solved with help gives it too)
+const solo = () => !!(task?.daily || task?.challenge || task?.duel && !task.ghost?.help);   // no help, nothing judged (an Izazov solved with help gives it too)
 const saveState = () => { if (task.duel) duelChanged(); else if (task.daily) saveDaily(); else try { localStorage.sudokuTask = JSON.stringify(task); } catch {} };
 
 // Saved progress back on the board: typed digits (judged, except in the solo daily) and notes.
@@ -299,8 +299,8 @@ function showTask() {
 // A game with help says at once what is in it: every technique on the way (Nova igra), or the ones being
 // practised. A tap on one says how it works.
 function showTechs() {
-  $('techs').hidden = !task?.random;
-  if (!task?.random) return;
+  $('techs').hidden = !task?.random || solo();
+  if ($('techs').hidden) return;
   task.needs ??= task.drill || techsIn(task.givens, task.solution);
   $('techs').replaceChildren(Object.assign(document.createElement('span'), { textContent: task.drill ? 'Traži:' : 'U sudokuu:' }), ...task.needs.map(k => {
     if (!k) return Object.assign(document.createElement('span'), { textContent: '+ naprednije' });
@@ -1300,7 +1300,7 @@ $('solvedMenu').onclick = () => { $('solved').close(); go({ tango: 'games', nit:
 // a finished board celebrated.
 function markConflicts() {
   if (task) {
-    if (!task.duel) remember(task.solution, task.givens, inputs.map((x, i) => (task.daily ? +x.value === task.solution[i] : x.classList.contains('ok')) ? task.solution[i] : 0),
+    if (!task.duel) remember(task.solution, task.givens, inputs.map((x, i) => (solo() ? +x.value === task.solution[i] : x.classList.contains('ok')) ? task.solution[i] : 0),
       task.daily ? { daily: task.daily, level: task.level } : task.random ? { random: true, level: task.level, time: task.elapsed, ...task.drill && { drill: task.drill } } : {});
     const st = state();   // the board as it is, wrong digits and notes too: back after a reload
     const now = inputs.map(x => +x.value || 0).join('');

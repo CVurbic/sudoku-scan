@@ -1581,10 +1581,14 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   assert.ok(await p.evaluate(() => lvPick.open && lvTitle.textContent === 'Izazov za: Marko'), 'prijatelji: the level is asked');
   await p.evaluate(() => lvKeys.children[0].click());
   await p.waitForFunction(() => view === 'game' && task.challenge && task.log && task.level === 0 && !lvPick.open);
+  assert.deepStrictEqual(await p.evaluate(() => [hintBtn.hidden, candsBtn.hidden, techs.hidden, timer.hidden]), [true, true, true, false], 'prijatelji: an izazov is solved alone, like the daily');
+  await p.evaluate(() => { const i = task.givens.indexOf(0); sel = i; setCell(task.solution[i]); });
+  assert.strictEqual(await p.evaluate(() => inputs[task.givens.indexOf(0)].classList.contains('ok')), false, 'prijatelji: nothing judged');
   // Odustani: called off, an ordinary game; then once more, to send it.
   p.on('dialog', d => d.accept());
   await p.evaluate(() => giveUp.click());   // the starting toast lies over the name row
   assert.deepStrictEqual(await p.evaluate(() => ['challenge' in task, giveUp.hidden, view]), [false, true, 'game'], 'odustani: the challenge called off');
+  assert.deepStrictEqual(await p.evaluate(() => [hintBtn.hidden, inputs[task.givens.indexOf(0)].classList.contains('ok')]), [false, true], 'odustani: the help is back');
   await p.evaluate(() => { go('menu'); duelBtn.click(); });
   await p.waitForFunction(() => view === 'duel' && !dPals.hidden && dPals.querySelector('button'));   // the list redraws as friends come online
   await p.evaluate(() => [...dPals.querySelectorAll('button')].find(b => b.textContent === 'Izazovi').click());
@@ -1592,7 +1596,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await p.evaluate(() => lvKeys.children[1].click());
   await p.waitForFunction(() => view === 'game' && task.challenge && task.log);
   await p.evaluate(() => task.givens.forEach((g, i) => { if (!g) { sel = i; setCell(task.solution[i]); } }));
-  await p.waitForFunction(() => solved.open && /Izazov poslan: Marko/.test(solvedText.textContent) && calls.some(c => c[0] === 'POST' && c[1] === 'challenges' && c[2].steps.startsWith('_')), { timeout: 10000 });
+  await p.waitForFunction(() => solved.open && /Izazov poslan: Marko/.test(solvedText.textContent) && calls.some(c => c[0] === 'POST' && c[1] === 'challenges' && !c[2].steps.startsWith('_')), { timeout: 10000 });
   // Odustani from one sent to the account: out, and declined.
   await q.evaluate((g, s, id) => { calls.length = 0; duelGhost(g, solve(g)[0], s, 'Chris', id); dGo.click(); }, [...row.givens].map(Number), row.steps, U(8));
   await q.evaluate(() => { duel.start = Date.now(); });
