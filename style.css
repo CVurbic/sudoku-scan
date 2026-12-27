@@ -666,6 +666,35 @@ button:disabled, #file:disabled + label[for="file"].btn { background: var(--rais
 #hintBtn[data-level="1"] .lv i:first-child, #hintBtn[data-level="2"] .lv i:nth-child(-n+2) { background: var(--hue); }
 #setTask { min-height: 56px; font-weight: 600; }
 
+/* Očisti's menu (clearShow): grows out of the button, leaves faster than it came; from the keyboard at once. */
+#tools { z-index: 4; }
+#clearMenu { position: absolute; right: 0; z-index: 6; width: min(280px, 100%); padding: 6px; border-radius: 16px; background: var(--surface); color: var(--text);
+  box-shadow: 0 0 0 1px var(--line), 0 16px 40px rgb(0 0 0 / .28); transform-origin: calc(100% - var(--at, 40px)) 100%;
+  transition: opacity .2s cubic-bezier(.23, 1, .32, 1), transform .2s cubic-bezier(.23, 1, .32, 1), visibility 0s; }
+#clearMenu.below { display: flex; flex-direction: column-reverse; transform-origin: calc(100% - var(--at, 40px)) 0; }
+#clearMenu[hidden] { display: flex !important; flex-direction: column; visibility: hidden; opacity: 0; transform: scale(.95); transition-duration: .13s, .13s, 0s; transition-delay: 0s, 0s, .13s; }
+#clearMenu.below[hidden] { flex-direction: column-reverse; }
+#clearMenu.now { transition: none; }
+#clearMenu::after { content: ""; position: absolute; right: calc(var(--at, 40px) - 7px); bottom: -6px; width: 14px; height: 14px; background: inherit; box-shadow: 1px 1px 0 var(--line); transform: rotate(45deg); }
+#clearMenu.below::after { top: -6px; bottom: auto; box-shadow: -1px -1px 0 var(--line); }
+#game #tools #clearMenu button { position: relative; z-index: 1; display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; width: 100%; min-height: 58px; padding: 0 12px; overflow: hidden;
+  border-radius: 11px; background: none; box-shadow: none; color: var(--text); font-size: 16px; font-weight: 600; text-align: left; transform: none; transition: background-color .18s ease, color .18s ease, transform .14s cubic-bezier(.23, 1, .32, 1); }
+#game #tools #clearMenu button:not(:disabled):active { transform: scale(.98); }
+@media (hover: hover) and (pointer: fine) { #game #tools #clearMenu button:not(:disabled, .ask):hover { background: var(--raised); } }
+#game #tools #clearMenu button.ask { background: var(--bad-bg); color: var(--negative); }
+#clearMenu button::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: currentColor; opacity: 0; transform-origin: 0 50%; }   /* how long the question still stands */
+#clearMenu button.ask::after { opacity: .55; animation: askleft 4s linear both; }
+@keyframes askleft { to { transform: scaleX(0); } }
+#clearMenu b { display: block; font-weight: inherit; }
+#clearMenu small { display: block; margin-top: 2px; color: var(--muted); font-size: 13px; font-weight: 500; }
+#clearMenu .ask small { color: inherit; }
+#game #tools #clearMenu svg.i { width: 22px; height: 22px; flex: none; }
+#game #tools #clearBtn[aria-expanded="true"] { background: var(--raised); color: var(--text); }
+@media (prefers-reduced-motion: reduce) {
+  #clearMenu[hidden], #game #tools #clearMenu button:not(:disabled):active { transform: none; }
+  #clearMenu button.ask::after { animation: none; opacity: 0; }
+}
+
 /* Stuck for a while (Nova igra): a small bubble out of Savjet. */
 #nudge { position: absolute; right: 0; bottom: calc(100% + 10px); z-index: 3; width: 240px; margin: 0; padding: 10px 14px;
   border: 1px solid var(--control); border-radius: 14px; background: var(--surface); font-size: 14px; transform-origin: 100% 100%;
@@ -1270,6 +1299,8 @@ canvas { max-width: 100%; }
   #game:has(#hintBtn:not([hidden]), #padKind:not([hidden])) { width: min(100%, calc(100dvh - 516px - var(--safe))); }   /* a third row */
   #game .controls { position: relative; display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin: 8px 0 0; }
   #game #tools, #game #pad { display: contents; }
+  /* a game on: Očisti makes a seventh column, not a row off the board */
+  #game:has(#clearBtn:not([hidden])) .controls { grid-template-columns: repeat(7, 1fr); }
   #game #pad button, #game #tools button { position: relative; justify-content: center; min-height: 104px; background: var(--raised); border-radius: 10px; }
   #game #pad button { font-size: 48px; }
   #game #pad button::after { position: absolute; top: 6px; left: 10px; font-size: 14px; }
@@ -1277,6 +1308,8 @@ canvas { max-width: 100%; }
   #game #undoBtn { grid-area: 1 / 6; }
   #game #padNotes { grid-area: 2 / 5; }
   #game #eraseBtn { grid-area: 2 / 6; }
+  #game:has(#clearBtn:not([hidden])) #eraseBtn { grid-area: 1 / 7; }
+  #game #clearBtn { grid-area: 2 / 6 / auto / span 2; }
   #game #hintBtn, #game #padKind { order: 1; grid-column: span 3; }   /* after the digits, or auto-placement puts them above */
   #game:has(#padKind[hidden]) #hintBtn, #game:has(#hintBtn[hidden]) #padKind { grid-column: 1 / -1; }
   #game #nudge::after { right: 40px; }

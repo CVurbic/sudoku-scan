@@ -1414,9 +1414,11 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await lp.click('#liveConfirm');
   assert.strictEqual((await home())[answered], solution[answered], 'answer kept across scans');
   assert.strictEqual(await lp.evaluate(() => saved().length), 1, 'still one history entry');
-  // Počni ispočetka: the user's digits go, the task stays.
-  await sheet();
-  await lp.click('#restartBtn');
+  await lp.click('#clearBtn');
+  await lp.click('#clearMenu [data-clear="all"]');
+  await new Promise(r => setTimeout(r, 400));
+  await lp.click('#clearMenu [data-clear="all"]');
+  await new Promise(r => setTimeout(r, 300));
   assert.deepStrictEqual([await home(), await lp.evaluate(() => task.givens.join(''))], [PRINTED, PRINTED], 'Počni ispočetka');
   // The explanation off from before (not hidden in this game): Savjet says so once, with "Uključi".
   await new Promise(r => setTimeout(r, 300));
@@ -1546,7 +1548,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
     const out = [hintBtn.hidden, moreBtn.hidden, candsBtn.hidden, solveBtn.hidden, restartBtn.hidden, timer.hidden, inputs[k].classList.contains('wrong')];
     sel = k; setCell(0);
     return out;
-  }), [false, false, false, true, false, false, true], 'izazov: the same help as the sender had');
+  }), [false, false, false, true, true, false, true], 'izazov: the same help as the sender had');
   await r.evaluate(() => { duel.start -= duel.ghost.ms + 5000; });
   await r.waitForFunction(() => race.children[1].querySelector('b').textContent.includes(':'));
   await r.evaluate(() => duel.givens.forEach((g, i) => { if (!g) { sel = i; setCell(duel.solution[i]); } }));
@@ -1729,12 +1731,36 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   assert.strictEqual(await A.evaluate(() => task.givens.join('')), await B.evaluate(() => task.givens.join('')), 'duel: the same sudoku');
   const fill = (p, n) => p.evaluate(n => { let left = n; for (let i = 0; i < 81 && left; i++) if (!task.givens[i] && !inputs[i].value) { pick(i); setCell(task.solution[i]); left--; } }, n);
   await fill(B, 5);
-  // Očisti ploču: the second tap empties the board.
-  const typed = () => B.evaluate(() => [clearBtn.hidden, clearBtn.textContent, inputs.filter((x, i) => x.value && !task.givens[i]).length]);
-  await B.click('#clearBtn');
-  assert.deepStrictEqual(await typed(), [false, 'Sigurno?', 5], 'duel: clear asks first');
-  await B.click('#clearBtn');
-  assert.deepStrictEqual(await typed(), [false, 'Očisti ploču', 0], 'duel: board cleared');
+  // Očisti: a row asks first, a quick second tap is not a yes; digits, notes or everything; Poništi brings it back.
+  const left = () => B.evaluate(() => [inputs.filter((x, i) => x.value && !task.givens[i]).length, notes.flat().length, clearMenu.hidden]);
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const open = async () => { await B.click('#clearBtn'); await wait(250); };
+  const tap = async k => { await B.click(`#clearMenu [data-clear="${k}"]`); await wait(400); };
+  await B.evaluate(() => { const k = inputs.findIndex((x, i) => !x.value && !task.givens[i]); noting = true; pick(k); setCell(1); setCell(9); noting = false; pick(null); });
+  await open();
+  assert.deepStrictEqual(await B.evaluate(() => [...clearMenu.children].map(x => x.innerText.replace(/\s+/g, ' '))),
+    ['Sve brojevi i bilješke', 'Brojevi 5 brojeva, bilješke ostaju', 'Bilješke 2 bilješke, brojevi ostaju'], 'očisti: the menu');
+  await B.click('#clearMenu [data-clear="notes"]');
+  await B.click('#clearMenu [data-clear="notes"]');
+  assert.deepStrictEqual(await left(), [5, 2, false], 'očisti: a double tap clears nothing');
+  assert.match(await B.evaluate(() => clearMenu.children[2].innerText), /Obriši 2 bilješke\?/, 'očisti: it asks, with the count');
+  await wait(400);
+  await tap('notes');
+  assert.deepStrictEqual(await left(), [5, 0, true], 'očisti: the notes only');
+  await B.click('#undoBtn');
+  assert.deepStrictEqual(await left(), [5, 2, true], 'očisti: Poništi, the notes back');
+  await open(); await tap('digits'); await tap('digits');
+  assert.deepStrictEqual(await left(), [0, 2, true], 'očisti: the digits only');
+  await B.click('#undoBtn');
+  assert.deepStrictEqual(await left(), [5, 2, true], 'očisti: Poništi, the digits back');
+  await open(); await tap('notes'); await wait(4000);
+  assert.strictEqual(await B.evaluate(() => clearMenu.querySelectorAll('.ask').length), 0, 'očisti: the question goes after 4 s');
+  await B.keyboard.press('Escape');
+  assert.deepStrictEqual(await left(), [5, 2, true], 'očisti: Esc closes');
+  await open(); await B.click('#timer');
+  assert.ok(await B.evaluate(() => clearMenu.hidden), 'očisti: a tap elsewhere closes');
+  await open(); await tap('all'); await tap('all');
+  assert.deepStrictEqual(await left(), [0, 0, true], 'očisti: everything');
   await A.waitForFunction(() => /^0\//.test(race.children[1].querySelector('b').textContent));
   await fill(B, 5);
   await A.waitForFunction(() => /^5\//.test(race.children[1].querySelector('b').textContent));

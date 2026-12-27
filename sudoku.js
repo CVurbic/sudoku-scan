@@ -114,13 +114,17 @@ addEventListener('blur', noteKeyUp);   // let go in another window: no keyup her
 addEventListener('keydown', e => {
   if (noteKey && e.code !== 'ControlRight') noteKey.used = true;
   if (view !== 'game' || paused || live || document.querySelector('dialog[open]')) return;
+  if (!$('clearMenu').hidden && !/^(Tab|Shift|Enter| )$/.test(e.key)) {   // Očisti open: Esc goes back to its button, any other key back to the board
+    clearShow(false, true);
+    if (e.key === 'Escape') return $('clearBtn').focus();
+  }
   const cmd = e.ctrlKey || e.metaKey;
   if (cmd && e.key.toLowerCase() === 'z' && !e.altKey) {
     if (!task) return;
     e.preventDefault();
     const u = undo.at(-1);
     $('undoBtn').click();
-    return u && place(u.k);
+    return u && u.k !== null && place(u.k);   // null: many cells at once, no cursor to put back
   }
   if (e.code === 'ControlRight') {
     if (task && !e.repeat) { noteKey = { was: noting, at: performance.now() }; setNoting(true); }
@@ -185,7 +189,10 @@ $('undoBtn').onclick = () => {
   clearHint();
   pick(null);
   notes = u.notes;
-  if (u.k === null) return markConflicts();   // all notes filled in at once: no digit to take back
+  if (u.k === null) {   // many at once: all notes filled in, or Očisti (with the digits it took)
+    u.values?.forEach((v, i) => { if (!task.givens[i]) { inputs[i].value = v; inputs[i].className = !v || solo() ? '' : +v === task.solution[i] ? 'ok' : 'wrong'; } });
+    return markConflicts();
+  }
   const x = inputs[u.k];
   x.value = u.v;
   x.classList.remove('ok', 'wrong', 'maybe', 'hint');
@@ -270,6 +277,7 @@ function setKind() {
 // The game's controls for the task on the board (none: a sudoku being typed in or checked first).
 function showTask() {
   pause(false);   // a board just put on is not under the veil (openDaily puts it up after)
+  clearShow(false);
   inputs.forEach((inp, i) => {
     const g = task?.givens[i];
     inp.classList.toggle('given', !!g);
@@ -281,11 +289,11 @@ function showTask() {
   for (const id of ['hintBtn', 'solveBtn', 'candsBtn', 'explainBtn']) $(id).hidden = alone;
   if (task?.duel) $('solveBtn').hidden = true;   // an Izazov with help: all but the answers
   $('shareBtn').hidden = !!task?.duel;
-  $('restartBtn').hidden = !!task?.duel && alone;
+  $('restartBtn').hidden = !task?.from;   // back to where a drill began; elsewhere Očisti does it
   $('paperBtn').hidden = alone || !!task.random || !!task.duel;   // a scanned sudoku's paper
   $('undoBtn').hidden = $('padNotes').hidden = $('keysNotes').hidden = $('keysUndo').hidden = !task;
   $('moreBtn').hidden = !task || !!task.duel && alone;
-  $('clearBtn').hidden = !task?.duel || !alone;   // a duel's "Počni ispočetka" (with help it is in ⋯)
+  $('clearBtn').hidden = !task;
   $('padKind').hidden = $('setTask').hidden = !!task;
   $('timer').hidden = !solo() && !task?.random && !task?.duel;
   $('pauseBtn').hidden = $('timer').hidden || !!task.duel || !!state().solvedAt;   // ‖: any game with a clock, till solved
@@ -314,12 +322,13 @@ function showTechs() {
   $('techs').append(two);
 }
 
+const plural = (n, one, few, many) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? one : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? few : many}`;
 // The name row: what is being played (and its date), or before a task what is being typed and how many digits.
 function gameHead() {
   $('giveUp').hidden = !(task?.duel || task?.challenge);
   const n = inputs.filter(x => x.value).length;
   $('gameName').textContent = !task ? (lastProbs ? 'Provjeri očitanje' : 'Upiši sudoku') : gameKind() + (solo() || task.duel || task.random && !task.drill ? ` · ${LEVELS[task.level][1]}` : '');
-  $('gameSide').textContent = !task ? `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'broj' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? 'broja' : 'brojeva'}`
+  $('gameSide').textContent = !task ? plural(n, 'broj', 'broja', 'brojeva')
     : task.daily ? new Date(task.daily + 'T12:00').toLocaleDateString('hr', { day: 'numeric', month: 'numeric' }) : '';
 }
 const gameKind = () => task.duel ? task.ghost ? 'Izazov' : 'Duel' : task.drill ? 'Vježba' : task.challenge ? `Izazov za: ${task.challenge.to_name}` : task.random ? 'Nova igra' : task.daily ? 'Dnevni' : 'Skenirani sudoku';
@@ -770,30 +779,83 @@ sheet.onpointerup = sheet.onpointercancel = e => {
   if (d.dy > 80 || d.dy > 20 && d.dy / (e.timeStamp - d.t) > 0.11) $('more').close();   // 0.11 px/ms: a flick is enough
 };
 $('paperBtn').onclick = () => { $('more').close(); $('liveBtn').onclick(); };
-// "Počni ispočetka": the user's digits and notes off this sudoku; the task, its clock and the history stay.
+// "Počni ispočetka": a drill back to where its technique begins.
 $('restartBtn').onclick = () => {
   $('more').close();
   clearHint();
   pick(null);
-  inputs.forEach((x, i) => { if (!task.givens[i]) { x.value = ''; x.className = ''; } });
-  notes = notes.map(() => []);
-  undo = [];
-  if (task.from) { restore(task.from); showTask(); }   // a drill begun at its technique: back there
+  restore(task.from);
+  showTask();
   markConflicts();
 };
 
-// The duel's: under the clock, so no dialog, but a second tap within 3 s (there is no undoing it).
-let clearAsk = 0;
-const clearArm = on => {
-  clearTimeout(clearAsk);
-  clearAsk = on ? setTimeout(() => clearArm(false), 3000) : 0;
-  $('clearBtn').lastElementChild.textContent = on ? 'Sigurno?' : 'Očisti ploču';
+// Očisti: a menu over its button (the clock may be running, so no dialog): everything, the digits or the notes. The
+// first tap turns the row into the question, the second clears; Poništi brings it all back. The clock goes on.
+let clearAsk = null, clearAt = 0, clearTimer = 0;   // the row asking, since when, and the question's end
+const EASE = 'cubic-bezier(.23, 1, .32, 1)';
+function clearRows() {
+  const digits = inputs.filter((x, i) => x.value && !task?.givens[i]).length, pencil = notes.reduce((n, c, i) => n + (inputs[i].value ? 0 : c.length), 0);
+  const d = plural(digits, 'broj', 'broja', 'brojeva'), n = plural(pencil, 'bilješku', 'bilješke', 'bilješki');
+  const rows = { all: [digits + pencil, 'Sve', 'brojevi i bilješke', 'Obriši sve?', [digits && d, pencil && n].filter(Boolean).join(' i ')],
+    digits: [digits, 'Brojevi', digits ? `${d}, bilješke ostaju` : 'nema tvojih brojeva', `Obriši ${d}?`, 'Dodirni još jednom'],
+    notes: [pencil, 'Bilješke', pencil ? `${plural(pencil, 'bilješka', 'bilješke', 'bilješki')}, brojevi ostaju` : 'nema bilješki', `Obriši ${n}?`, 'Dodirni još jednom'] };
+  for (const b of $('clearMenu').children) {
+    const [count, name, note, ask, more] = rows[b.dataset.clear], on = clearAsk === b.dataset.clear, t = b.lastElementChild;
+    if (b.classList.contains('ask') !== on) t.animate([{ opacity: .3, filter: reduced() ? 'none' : 'blur(2px)' }, { opacity: 1, filter: reduced() ? 'none' : 'blur(0)' }], { duration: 180, easing: EASE });
+    b.disabled = !count;
+    b.classList.toggle('ask', on);
+    t.firstChild.textContent = on ? ask : name;
+    t.lastChild.textContent = on ? more : note;
+  }
+}
+function clearQuestion(k) {
+  clearAsk = k;
+  clearAt = performance.now();
+  clearTimeout(clearTimer);
+  if (k) clearTimer = setTimeout(() => clearQuestion(null), 4000);   // as long as the row's line runs (CSS)
+  clearRows();
+}
+function clearShow(on, now) {   // now: by the keyboard, at once
+  const menu = $('clearMenu'), btn = $('clearBtn');
+  if (on === !menu.hidden) return;
+  menu.classList.toggle('now', !!now);
+  if (on) {   // over the button; where that would cover the clock or the race (a computer), under it
+    const b = btn.getBoundingClientRect(), p = menu.offsetParent.getBoundingClientRect();
+    const head = Math.max(document.querySelector('.ghead').getBoundingClientRect().bottom, $('race').getBoundingClientRect().bottom), below = b.top - menu.offsetHeight - 10 < head;
+    menu.classList.toggle('below', below);
+    menu.style.top = below ? `${b.bottom - p.top + 12}px` : 'auto';
+    menu.style.bottom = below ? 'auto' : `${p.bottom - b.top + 10}px`;
+    menu.style.setProperty('--at', `${p.right - b.left - b.width / 2}px`);
+  }
+  menu.hidden = !on;
+  btn.ariaExpanded = String(on);
+  clearQuestion(null);
+}
+$('clearBtn').onclick = e => {
+  if (paused || task.duel && task.ms) return;
+  const on = $('clearMenu').hidden, keys = !e.detail;
+  clearShow(on, keys);
+  if (on && keys) [...$('clearMenu').children].reverse().find(b => !b.disabled)?.focus();
 };
-$('clearBtn').onclick = () => {
-  if (!task?.duel || task.ms || paused) return;
-  const sure = !!clearAsk;
-  clearArm(!sure);
-  if (sure) $('restartBtn').onclick();
+addEventListener('pointerdown', e => !$('clearMenu').hidden && !e.target.closest('#clearMenu, #clearBtn') && clearShow(false));
+$('clearMenu').onclick = e => {
+  const k = e.target.closest('button')?.dataset.clear;
+  if (!k) return;
+  if (clearAsk !== k) return clearQuestion(k);
+  if (performance.now() - clearAt < 350 || paused || task.duel && task.ms) return;   // a quick double tap is not a yes
+  clearHint();
+  pick(null);
+  idle = 0;
+  undo.push({ k: null, notes, values: inputs.map(x => x.value) });
+  const old = $('grid').cloneNode(true);
+  if (k !== 'notes') inputs.forEach((x, i) => { if (!task.givens[i]) { x.value = ''; x.className = ''; } });
+  if (k !== 'digits') notes = notes.map(() => []);
+  markConflicts();   // closes the menu too
+  // What went fades: the old board over the new one, which is played on at once. It keeps the id (its look hangs on it): $ finds the real one, the first.
+  old.inert = true;
+  old.style.cssText = `position: absolute; top: ${$('grid').offsetTop}px; left: ${$('grid').offsetLeft}px; width: ${$('grid').offsetWidth}px; pointer-events: none`;
+  $('grid').after(old);
+  old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: EASE }).onfinish = () => old.remove();
 };
 
 // The puzzle at a glance (an SVG, so sharp and in the theme's colours): printed digits as dark squares,
@@ -1364,6 +1426,7 @@ $('solvedMenu').onclick = () => { $('solved').close(); go({ tango: 'games', nit:
 // Also the hook for "the board changed": a task's progress goes into the history, candidates redrawn,
 // a finished board celebrated.
 function markConflicts() {
+  clearShow(false);   // its counts are of the board before
   if (task) {
     if (!task.duel) remember(task.solution, task.givens, inputs.map((x, i) => (solo() ? +x.value === task.solution[i] : x.classList.contains('ok')) ? task.solution[i] : 0),
       task.daily ? { daily: task.daily, level: task.level } : task.random ? { random: true, level: task.level, time: task.elapsed, ...task.drill && { drill: task.drill } } : {});
