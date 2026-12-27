@@ -1363,6 +1363,28 @@ canvas { max-width: 100%; }
 #dWho .dav { width: 44px; height: 44px; font-size: 16px; }
 #dWho [aria-pressed="true"] { color: var(--text); } #dWho [aria-pressed="true"] .dav { outline: 2px solid var(--text); outline-offset: 2px; }
 .bdg { position: absolute; top: 0; right: 8px; display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--primary); color: var(--on-primary); font-size: 12px; font-weight: 700; box-shadow: 0 0 0 2px var(--ground); }
+/* Izazov po usernameu: the field, its suggestions; on a phone, while typing, the field goes up (the keyboard covers the rest). */
+#dFind { position: relative; z-index: 2; flex: none; width: 100%; max-width: 440px; margin: 0 auto; }
+.ufld { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 4px 0 16px; border-radius: 12px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); transition: box-shadow .14s ease; }
+.ufld:focus-within { box-shadow: inset 0 0 0 2px var(--text); }
+#dQ { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: 17px; font-weight: 600; }
+#dQ::placeholder { color: var(--muted); opacity: 1; font-weight: 400; }
+#dQX { display: grid; place-items: center; width: 48px; min-height: 48px; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--muted); }
+#dQ:placeholder-shown + #dQX { visibility: hidden; }
+#dSug { position: absolute; left: 0; right: 0; top: 64px; margin: 0; padding: 4px; list-style: none; border-radius: 12px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); transform-origin: top; opacity: 0; visibility: hidden; transform: translateY(-6px) scale(.985); transition: opacity .12s ease, transform .12s cubic-bezier(.23,1,.32,1), visibility .12s; }
+#dSug.open { opacity: 1; visibility: visible; transform: none; transition-duration: .18s; }
+#dSug li { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 0 12px 0 10px; border-radius: 9px; cursor: pointer; }
+#dSug li[aria-selected="true"], #dSug li[role="option"]:active { background: var(--raised); }
+#dSug .dav { background: var(--raised); color: var(--text); }
+#dSug li[aria-selected="true"] .dav { background: var(--surface); }
+#dSug .t { flex: 1; min-width: 0; line-height: 1.3; }
+#dSug .t b, #dSug .t small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#dSug .t b { font-weight: 500; } #dSug mark { background: none; color: inherit; font-weight: 700; } #dSug small { color: var(--muted); }
+#dSug li.none { justify-content: space-between; cursor: default; }
+#dSug .none button { min-height: 44px; padding: 0; border: 0; background: none; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+#duel.finding > :is(.mtop, .strip, .dots, #dWho, #dGo, #dLater, #dNoName, #dInbox, .mlinks) { display: none; }
+#dUser p { margin: 0 12px 8px; color: var(--muted); } #dUser #dUserSay { min-height: 1.4em; margin-top: 8px; font-size: 14px; }
+@media (prefers-reduced-motion: reduce) { #dSug { transform: none; transition-property: opacity, visibility; } }
 #duel .dalt { align-self: center; min-height: 44px; margin: -6px 0; padding: 0 16px; border: 0; background: none; color: var(--muted); font-size: 15px; font-weight: 600; }
 #duel > .dbtn { width: 100%; max-width: 440px; margin: 0 auto; }
 #dInbox { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 440px; margin: 0 auto; padding: 0; list-style: none; }

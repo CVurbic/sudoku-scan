@@ -1414,12 +1414,13 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await lp.click('#liveConfirm');
   assert.strictEqual((await home())[answered], solution[answered], 'answer kept across scans');
   assert.strictEqual(await lp.evaluate(() => saved().length), 1, 'still one history entry');
+  // Očisti → Sve: the user's digits go, the task stays.
   await lp.click('#clearBtn');
   await lp.click('#clearMenu [data-clear="all"]');
-  await new Promise(r => setTimeout(r, 400));
+  await new Promise(r => setTimeout(r, 400));   // a quick second tap is not a yes
   await lp.click('#clearMenu [data-clear="all"]');
-  await new Promise(r => setTimeout(r, 300));
-  assert.deepStrictEqual([await home(), await lp.evaluate(() => task.givens.join(''))], [PRINTED, PRINTED], 'Počni ispočetka');
+  await new Promise(r => setTimeout(r, 300));   // the old board has faded
+  assert.deepStrictEqual([await home(), await lp.evaluate(() => task.givens.join(''))], [PRINTED, PRINTED], 'Očisti: sve');
   // The explanation off from before (not hidden in this game): Savjet says so once, with "Uključi".
   await new Promise(r => setTimeout(r, 300));
   await lp.evaluate(() => { setQuiet(true); quietTold = null; });
@@ -1564,7 +1565,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
     window.calls = [];
     const real = window.fetch;
     window.fetch = async (u, o = {}) => {
-      if (!/\/rest\/v1\/(friends|challenges|rpc\/(un)?befriend)/.test(u)) return real(u, o);
+      if (!/\/rest\/v1\/(friends|challenges|usernames|rpc\/((un)?befriend|find_users|send_challenge))/.test(u)) return real(u, o);
       calls.push([o.method || 'GET', u.split('/v1/')[1].split('?')[0], o.body && JSON.parse(o.body)]);
       return new Response(o.method ? '[]' : JSON.stringify(u.includes('/friends?') ? [{ friend_id: friend, name: 'Marko' }] : rows), { status: 200 });
     };
@@ -1678,6 +1679,68 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await p.click('#dMore');
   assert.ok(await p.evaluate(() => dNameS.open && dName.value === 'Chris'), 'izazovi: my name in ⋯');
   await p.evaluate(() => dNameS.close());
+  // By username (notes/username.sql): choose one, 3 letters suggest, a friend is that friend, a stranger gets a
+  // challenge by name, and only one waits.
+  await p.evaluate(() => {
+    const f = window.fetch;
+    window.users = [{ username: 'marko_99', friend_id: friends[0].friend_id }, { username: 'marina', friend_id: null }];
+    window.mine = [];
+    window.fetch = async (u, o = {}) => {
+      const body = o.body && JSON.parse(o.body), reply = v => new Response(JSON.stringify(v), { status: 200 });
+      if (u.includes('/usernames')) { if (o.method) { mine = [{ username: body.username }]; calls.push(['POST', 'usernames', body]); } return reply(mine); }
+      if (u.includes('/rpc/find_users')) { calls.push(['POST', 'find', body]); return reply(users.filter(x => x.username.startsWith(body.q))); }
+      if (u.includes('/rpc/send_challenge')) { calls.push(['POST', 'send', body]); return reply('ok'); }
+      return f(u, o);
+    };
+    calls.length = 0;
+    return inbox();
+  });
+  const pause = () => new Promise(r => setTimeout(r, 400));
+  await p.evaluate(() => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); go('menu'); duelBtn.click(); });
+  await p.evaluate(() => [...dWho.children].at(-1).click());
+  await p.click('#dQ');
+  assert.ok(await p.evaluate(() => dUser.open), 'username: none yet, choose one first');
+  await p.type('#dUserIn', 'marina');
+  await pause();
+  assert.deepStrictEqual(await p.evaluate(() => [dUserSay.textContent, dUserSave.disabled]), ['Zauzet, probaj drugi', true], 'username: taken');
+  await p.type('#dUserIn', '_5');
+  await pause();
+  await p.click('#dUserSave');
+  await p.waitForFunction(() => !dUser.open && myUser === 'marina_5');
+  await p.click('#dQ');
+  await p.type('#dQ', 'ma');
+  await pause();
+  assert.deepStrictEqual(await p.evaluate(() => [calls.some(c => c[1] === 'find' && c[2].q === 'ma'), dSug.classList.contains('open'), duel, getComputedStyle(dGo).display]),
+    [false, false, null, 'none'], 'username: nothing under 3 letters; on a phone the field goes up');
+  await p.type('#dQ', 'r');
+  await p.waitForFunction(() => dSug.classList.contains('open') && dSug.children.length === 2);
+  await p.keyboard.press('ArrowDown');
+  assert.strictEqual(await p.evaluate(() => dQ.getAttribute('aria-activedescendant')), 'sug1', 'username: arrows');
+  await p.keyboard.press('Enter');
+  assert.deepStrictEqual(await p.evaluate(() => [found, dQ.value, dSub.textContent, dGo.textContent, dCards.children[1].querySelector('.foe .n').textContent, getComputedStyle(dGo).display !== 'none']),
+    ['marina', 'marina', 'marina: još niste igrali', 'Pošalji izazov', 'marina', true], 'username: picked, on the card');
+  await p.click('#dQX');
+  await p.type('#dQ', 'xyz');
+  await p.waitForFunction(() => /Nitko nema taj username/.test(dSug.textContent) && dGo.textContent === 'Pošalji poziv');
+  await p.click('#dQX');
+  await p.type('#dQ', 'marko');
+  await p.waitForFunction(() => dSug.classList.contains('open') && /Prijatelj: Marko, \d : \d/.test(dSug.textContent));
+  await p.click('#sug0');
+  assert.deepStrictEqual(await p.evaluate(() => [found, palCur === friends[0].friend_id, getComputedStyle(dFind).visibility]), ['', true, 'hidden'], 'username: a friend is that friend');
+  await p.evaluate(() => [...dWho.children].at(-1).click());
+  await p.click('#dQ');
+  await p.type('#dQ', 'mari');
+  await p.waitForFunction(() => dSug.classList.contains('open') && dSug.children.length === 1);
+  await p.click('#sug0');
+  await p.click('#dGo');
+  await p.waitForFunction(() => view === 'game' && task.challenge?.to_user === 'marina' && !task.challenge.to_id);
+  await new Promise(r => setTimeout(r, 1200));   // some time on the clock
+  await p.evaluate(() => inputs.forEach((x, i) => { if (!task.givens[i]) { sel = i; setCell(task.solution[i]); } }));
+  await p.waitForFunction(() => solved.open && /Izazov poslan: marina/.test(solvedText.textContent), { timeout: 10000 });
+  assert.deepStrictEqual(await p.evaluate(() => { const b = calls.find(c => c[1] === 'send')[2]; return [b.to_username, b.p_givens.length, b.p_ms > 0, localStorage.sudokuSends]; }), ['marina', 81, true, '{}'], 'username: sent by name');
+  await p.evaluate(() => { solved.close(); go('menu'); duelBtn.click(); sentRows = [{ to_name: 'marina', to_id: 'x', level: 1 }]; found = 'marina'; palSel = ''; palAuto = false; palsSig = ''; duelShow(); });
+  assert.deepStrictEqual(await p.evaluate(() => [dGo.textContent, dGo.disabled]), ['Čeka odgovor', true], 'username: one challenge waits');
+  await p.evaluate(() => { found = ''; sentRows = []; });
   // A server without reply_steps (400): the time goes alone.
   await q.evaluate(async id => {
     const f = window.fetch;
@@ -1689,7 +1752,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   assert.deepStrictEqual(await q.evaluate(() => [calls.find(c => c[0] === 'PATCH')[2], localStorage.sudokuReplies]), [{ reply_ms: 5000 }, '{}'], 'izazov po računu: an older server');
   await q.browserContext().close();
   await ctx.close();
-  console.log('izazov: link, recording, race, result, bad link; by account: friend, send, card, reply');
+  console.log('izazov: link, recording, race, result, bad link; by account: friend, send, card, reply, by username');
   console.log('analiza: replay, mistake, long stop, end');
   }
 

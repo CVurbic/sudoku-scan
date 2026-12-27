@@ -81,7 +81,17 @@
     <h2 id="dNameT">Tvoje ime <small>vidi ga prijatelj</small></h2>
     <input id="dName" class="field" maxlength="20" autocomplete="nickname" placeholder="Tvoje ime" aria-label="Tvoje ime u duelu">
     <button class="dbtn main">Gotovo</button>
+    <button type="button" id="dUserGo"></button>
   </form>
+</dialog>
+<dialog id="dUser" class="msheet" aria-labelledby="dUserT">
+  <div class="sheet">
+    <h2 id="dUserT">Tvoj username</h2>
+    <p>Po njemu te prijatelji nađu i izazovu.</p>
+    <input id="dUserIn" class="field" maxlength="20" placeholder="npr. ivana_92" aria-label="Tvoj username" autocapitalize="none" autocomplete="off" spellcheck="false">
+    <p id="dUserSay" role="status"></p>
+    <button id="dUserSave" class="dbtn main" disabled>Spremi</button>
+  </div>
 </dialog>
 <dialog id="analysis" aria-labelledby="aTitle">
   <div class="ahead"><h2 id="aTitle">Kako si riješio</h2><b id="aTime"></b></div>
@@ -518,6 +528,10 @@
   <div id="dCards" class="strip" data-in="new"></div>
   <div id="dDots" class="dots" data-in="new"></div>
   <div id="dWho" data-in="new"></div>
+  <div id="dFind" data-in="new">
+    <label class="ufld"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.500-4.500"/></svg><input id="dQ" role="combobox" aria-expanded="false" aria-controls="dSug" aria-autocomplete="list" aria-label="Nađi po usernameu" placeholder="Nađi po usernameu" maxlength="20" autocapitalize="none" autocomplete="off" spellcheck="false"><button id="dQX" type="button" aria-label="Obriši"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></label>
+    <ul id="dSug" role="listbox" aria-label="Prijedlozi"></ul>
+  </div>
   <div id="dCard" data-in="lobby end"></div>
   <div class="dcard" id="dWatchCard" hidden>
     <div class="dwatch foe"><span class="dav" id="dWAv"></span><div class="dwt"><b id="dWFoe"></b><small id="dWN"></small></div><span id="dWLive" class="dlive">Uživo</span><span id="dWClock" class="dclock"></span></div>

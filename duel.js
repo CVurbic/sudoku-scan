@@ -333,11 +333,14 @@ const duelTag = text => cel('span', { className: 'dtag', textContent: text });
 
 // The screen: who (a circle; '' = someone new) and the level (the card in the middle), then one button.
 // Opened, it turns to the friend and the level of an unseen result; seen, the server hears it (fresh: new in this visit).
+let found = '', foundShown = '';   // a username picked in the search, not a friend (yet)
+const foundWaits = () => sentRows.some(r => r.to_name === found);   // one unanswered challenge per stranger
 let palSel, palCur = '', palAuto = true, palsSig = '', cardSig = '', fresh = [], rolled = '';
 function duelEnter() {
   palAuto = true;
   fresh = [];
   palsSig = cardSig = '';
+  found = $('dQ').value = '';
   duelShow();
 }
 function palSeen(r) { social(`challenges?id=eq.${r.id}`, { method: 'PATCH', body: JSON.stringify({ seen: true }) }); }
@@ -355,19 +358,21 @@ function duelNew() {
     inboxShow();
   }
   const [f, games] = played.find(([f]) => f.friend_id === palCur) ?? [null, []], waits = f => news.filter(r => r.to_id === f.friend_id && r.to_id !== palCur).length;
-  const sig = JSON.stringify([palCur, played.map(([f]) => [f.friend_id, f.name, palOnline(f), waits(f)]), games.map(e => [e.id, e.ms, e.foeMs]), fresh.map(r => r.id), sentRows.map(r => r.id)]);
+  if (palCur) found = '';
+  $('dFind').style.visibility = palCur ? 'hidden' : '';   // the button stays where it is
+  const sig = JSON.stringify([found, palCur, played.map(([f]) => [f.friend_id, f.name, palOnline(f), waits(f)]), games.map(e => [e.id, e.ms, e.foeMs]), fresh.map(r => r.id), sentRows.map(r => r.id)]);
   if (sig === palsSig) return;   // a list redrawn under the finger would eat the tap
   palsSig = sig;
   if (racing?.matches('.face')) stopRace();   // one in the games' sheet goes on
   const all = tally(games);
   $('dHead').textContent = 'Izazovi';
-  $('dSub').textContent = !f ? 'Isti sudoku, tko će brže?' : games.length ? `${f.name}, ukupno ${all.join(' : ')}` : `${f.name}: još niste igrali`;
+  $('dSub').textContent = found ? `${found}: ${foundWaits() ? 'čeka odgovor' : 'još niste igrali'}` : !f ? 'Isti sudoku, tko će brže?' : games.length ? `${f.name}, ukupno ${all.join(' : ')}` : `${f.name}: još niste igrali`;
   $('dCards').replaceChildren(...[0, 1, 2].map(l => {
     const b = cel('button', { className: 'lcard' }), list = games.filter(e => e.level === l), last = list[0], got = fresh.filter(r => r.to_id === palCur && r.level === l), back = got.filter(r => r.reply_ms > 0);
-    const line = !f ? ['Pošalji link ili kod'] : back.length > 1 ? [duelTag(`${back.length} ${back.length % 10 > 1 && back.length % 10 < 5 && (back.length < 11 || back.length > 14) ? 'nova' : 'novih'}`), 'Pogledaj rezultate']
+    const line = found ? [foundWaits() ? 'Čeka odgovor' : 'Još niste igrali'] : !f ? ['Pošalji link ili kod'] : back.length > 1 ? [duelTag(`${back.length} ${back.length % 10 > 1 && back.length % 10 < 5 && (back.length < 11 || back.length > 14) ? 'nova' : 'novih'}`), 'Pogledaj rezultate']
       : back.length ? [duelTag('Novo'), duelLine(last)] : got.length ? [duelTag('Novo'), 'Izazov odbijen']
       : last ? [duelLine(last)] : [sentRows.some(r => r.to_id === palCur && r.level === l) ? 'Čeka odgovor' : 'Još niste igrali'];
-    b.append(duelFace({ level: l, me: { name: 'Ti', won: last && duelWon(last) > 0 }, foe: f ? { name: f.name, on: palOnline(f), won: last && duelWon(last) < 0 } : { name: 'Netko novi', neu: true },
+    b.append(duelFace({ level: l, me: { name: 'Ti', won: last && duelWon(last) > 0 }, foe: f ? { name: f.name, on: palOnline(f), won: last && duelWon(last) < 0 } : found ? { name: found } : { name: 'Netko novi', neu: true },
       mid: last ? duelScore(tally(list), tally(list.filter(e => !back.some(r => e.id === 'ch-' + r.id)))) : 'vs', line, race: last }));
     b.onclick = () => l !== duelLvl ? duelCard(l) : f && duelGamesShow({ id: f.friend_id, name: f.name });
     return b;
@@ -382,6 +387,7 @@ function duelNew() {
     b.onclick = () => {
       palSel = f?.friend_id ?? '';
       palAuto = false;
+      found = $('dQ').value = '';
       if (n) duelLvl = news.find(r => r.to_id === palSel).level;
       duelNew();
     };
@@ -389,6 +395,9 @@ function duelNew() {
   }));
   $('dWho').scrollLeft = left;
   duelCard(duelLvl, true);
+  if (found && found !== foundShown) for (const el of $('dCards').querySelectorAll('.foe'))   // they arrive on the card
+    el.animate([{ opacity: 0, filter: 'blur(2px)', transform: reduced() ? 'none' : 'scale(.94)' }, { opacity: 1, filter: 'blur(0)', transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.23,1,.32,1)' });
+  foundShown = found;
   const roll = palCur + fresh.map(r => r.id);
   if (fresh.length && roll !== rolled) duelRoll($('dCards'));
   rolled = roll;
@@ -403,9 +412,9 @@ function setDuelCard(i, still) {
   duelLvl = i;
   for (const id of ['dCards', 'dDots']) [...$(id).children].forEach((b, k) => b.ariaCurrent = String(k === i));
   const f = friends.find(f => f.friend_id === palCur), on = f && palOnline(f);
-  $('dGo').disabled = false;
+  $('dGo').disabled = !!found && foundWaits();
   $('dLater').hidden = !on;
-  fadeText($('dGo').firstChild, !f ? 'Pošalji poziv' : fresh.some(r => r.to_id === palCur && r.level === i && r.reply_ms > 0) ? 'Revanš' : on ? 'Igraj uživo' : 'Pošalji izazov', still);
+  fadeText($('dGo').firstChild, found ? foundWaits() ? 'Čeka odgovor' : 'Pošalji izazov' : !f ? 'Pošalji poziv' : fresh.some(r => r.to_id === palCur && r.level === i && r.reply_ms > 0) ? 'Revanš' : on ? 'Igraj uživo' : 'Pošalji izazov', still);
 }
 $('dCards').onscroll = () => {
   const s = $('dCards');
@@ -417,7 +426,7 @@ $('dCards').onscroll = () => {
 $('dCards').onpointerdown = () => { palAuto = false; };
 addEventListener('resize', () => view === 'duel' && duelPhase === 'new' && duelCard(duelLvl, true));
 addEventListener('keydown', e => {
-  if (view !== 'duel' || duelPhase !== 'new' || !/^Arrow(Left|Right)$/.test(e.key) || document.querySelector('dialog[open]')) return;
+  if (view !== 'duel' || duelPhase !== 'new' || !/^Arrow(Left|Right)$/.test(e.key) || e.target.matches('input') || document.querySelector('dialog[open]')) return;
   e.preventDefault();
   palAuto = false;
   duelCard(Math.max(0, Math.min(2, duelLvl + (e.key === 'ArrowRight' ? 1 : -1))), true);
@@ -531,7 +540,7 @@ function duelShow() {
   $('dNoName').hidden ||= !!duelName();
   duelWatchShow(phase === 'end' && on && !!f.values, phase === 'watch', f);
   if (phase === 'watch') return;
-  if (phase === 'new') { $('dWho').hidden = !friends.length; duelNew(); return setDuelCard(duelLvl, true); }
+  if (phase === 'new') { $('dWho').hidden = !friends.length; $('dFind').hidden = !!authGet() && myUser == null; duelNew(); return setDuelCard(duelLvl, true); }
   const name = duelName() || 'Ti', foe = duelFoeName();
   let card, head, sub, go;
   if (phase === 'lobby') {
@@ -610,6 +619,7 @@ $('dGo').onclick = async () => {
   const btn = $('dGo'), pal = duel ? duel.ghost?.cid && duel.ms && friends.find(f => f.friend_id === duel.ghost.u) : friends.find(f => f.friend_id === palCur);
   if (pal && duel) { duelLvl = duel.level; duelQuit(); return palChallenge(pal, btn); }
   if (pal) return palOnline(pal) ? palLive(pal, btn) : palChallenge(pal, btn);
+  if (!duel && found) return palChallenge({ name: found, user: found }, btn);
   if (duel?.ghost && duel.ms) return duelShare(location.origin + location.pathname,
     `Sudoku izazov: riješio sam za ${duelClock(duel.ms)}, a ${duel.ghost.name} za ${duelClock(duel.ghost.ms)}.`);
   if (duel && !duel.start) { duel.ready = true; duelSend(); return duelStep(); }
@@ -631,11 +641,11 @@ $('dGo').onclick = async () => {
   duelInvite();
 };
 $('dHave').onclick = () => { $('dJoin').showModal(); $('dCode').focus(); };
-$('dMore').onclick = $('dNoName').onclick = () => { $('dName').value = duelName(); $('dNameS').showModal(); $('dName').focus(); };
+$('dMore').onclick = $('dNoName').onclick = () => { $('dName').value = duelName(); $('dUserGo').hidden = !authGet() || myUser == null; $('dUserGo').textContent = myUser ? `Username: ${myUser}` : 'Izaberi username'; $('dNameS').showModal(); $('dName').focus(); };
 $('dAll').onclick = duelFriends;
 $('dLater').onclick = () => palChallenge(friends.find(f => f.friend_id === palCur), $('dLater'));
 $('dGames').onclose = stopRace;
-for (const id of ['dGames', 'dFriends', 'dJoin', 'dNameS']) $(id).addEventListener('click', e => e.target === $(id) && $(id).close());
+for (const id of ['dGames', 'dFriends', 'dJoin', 'dNameS', 'dUser']) $(id).addEventListener('click', e => e.target === $(id) && $(id).close());
 $('dCode').onkeydown = e => { if (e.key === 'Enter') $('dJoinGo').click(); };   // no value back: false would swallow the key
 $('dCode').oninput = () => {
   const el = $('dCode'), c = el.value = el.value.toUpperCase().replace(/[^A-Z0-9]/g, ''), ok = DUEL_CODE.test(c), say = $('dSay');
@@ -675,14 +685,14 @@ $('dQuit').onclick = () => { duelQuit(); go('duel'); };
 // with me, becomes a friend (both ways); friends get the next ones straight to their account and see them on Igre, and the result comes back.
 // Signed out, offline or without the tables: links, as before. ---
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-let friends = [], inboxRows = [], sentRows = [];   // sentRows: mine, not answered yet
+let myUser = null, friends = [], inboxRows = [], sentRows = [];   // myUser: '' none yet, null not known (or no notes/username.sql)   // sentRows: mine, not answered yet
 const stashed = (k, none) => { try { return JSON.parse(localStorage[k]) || none; } catch { return none; } };
 function stash(k, change) { try { localStorage[k] = JSON.stringify(change(stashed(k, {}))); } catch {} }   // waits for a network and a sign-in
 async function social(path, o = {}) {
   const t = await authToken();
   if (!t) return null;
   return fetch(LB.replace('scores?', path), { ...o, headers: { apikey: LB_KEY, Authorization: 'Bearer ' + t, 'Accept-Profile': 'sudokuscan', 'Content-Profile': 'sudokuscan',
-    'Content-Type': 'application/json' } }).catch(() => null);
+    'Content-Type': 'application/json', ...o.headers } }).catch(() => null);
 }
 // openShared: a challenge link with the sender's account on it.
 function befriendLater(id, name) {
@@ -693,9 +703,12 @@ function befriendLater(id, name) {
 // What waits goes out, then friends and what is new for me comes in.
 async function inbox() {
   const me = authGet()?.id;
-  if (!me) { friends = []; inboxRows = []; sentRows = []; palSock?.close(); palSock = null; return inboxShow(); }
+  if (!me) { myUser = null; friends = []; inboxRows = []; sentRows = []; palSock?.close(); palSock = null; return inboxShow(); }
   for (const [key, body] of Object.entries(stashed('sudokuSends', {}))) {
-    const r = await social('challenges', { method: 'POST', body: JSON.stringify(body) });
+    const { to_user: to, givens, steps, level, ms } = body;
+    const r = to ? await social('rpc/send_challenge', { method: 'POST', body: JSON.stringify({ to_username: to, p_givens: givens, p_steps: steps, p_level: level, p_ms: ms }) })
+      : await social('challenges', { method: 'POST', body: JSON.stringify(body) });
+    if (to && r?.ok) sendSaid[key] = await r.json();
     if (r?.ok || r?.status === 400 || r?.status === 403) stash('sudokuSends', q => (delete q[key], q));   // 403: no longer a friend
   }
   for (const [id, name] of Object.entries(stashed('sudokuBefriend', {}))) {
@@ -708,8 +721,10 @@ async function inbox() {
     if (r?.status === 400 && v.steps) r = await send({ reply_ms: ms });   // a server without notes/izazovi-utrka.sql: the time alone
     if (r?.ok) stash('sudokuReplies', q => (delete q[id], q));
   }
-  const [f, c] = await Promise.all([social(`friends?select=friend_id,name&user_id=eq.${me}&order=name`),
+  const [u, f, c] = await Promise.all([social(`usernames?select=username&user_id=eq.${me}`),
+    social(`friends?select=friend_id,name&user_id=eq.${me}&order=name`),
     social(`challenges?select=*&or=(and(to_id.eq.${me},reply_ms.is.null),and(from_id.eq.${me},seen.is.false))&order=created_at.desc&limit=60`)]);
+  myUser = u?.ok ? (await u.json())[0]?.username ?? '' : null;
   if (f?.ok) friends = await f.json();
   palConnect();
   if (view === 'duel') duelShow();
@@ -797,6 +812,117 @@ function friendsShow() {
   }));
   if (!$('friends').open) $('friends').showModal();
 }
+// --- Izazov po usernameu (notes/username.sql): suggestions from 3 letters; a friend picked there is that friend. ---
+let sugRows = [], sugAt = 0, sugAsk = 0, sugTimer;
+async function findUsers(q) {   // → [{ username, friend_id }], or null: no answer
+  const r = await social('rpc/find_users', { method: 'POST', body: JSON.stringify({ q }) });
+  return r?.ok ? r.json() : null;
+}
+function sugShow(open) {
+  $('dSug').classList.toggle('open', open);
+  $('dQ').ariaExpanded = String(open);
+  if (!open) $('dQ').removeAttribute('aria-activedescendant');   // the rows stay while it fades
+}
+function sugMark(i) {
+  sugAt = i;
+  [...$('dSug').children].forEach((li, k) => li.ariaSelected = String(k === i));
+  $('dQ').setAttribute('aria-activedescendant', 'sug' + i);
+}
+function sugDraw(rows, q) {
+  sugRows = rows || [];
+  $('dSug').replaceChildren(...sugRows.map((u, i) => {
+    const li = cel('li', { id: 'sug' + i, role: 'option' }), t = cel('span', { className: 't' }), b = cel('b', {}), pal = u.friend_id && friends.find(f => f.friend_id === u.friend_id), s = duelGames({ id: u.friend_id, name: pal ? pal.name : u.username });
+    b.append(cel('mark', { textContent: u.username.slice(0, q.length) }), u.username.slice(q.length));
+    t.append(b, cel('small', { textContent: [pal ? `Prijatelj: ${pal.name}` : null, s.length ? `${tally(s).join(' : ')}` : pal ? null : 'Još niste igrali'].filter(Boolean).join(', ') }));
+    li.append(duelAv({ name: u.username }), t);
+    li.onclick = () => sugPick(u);
+    li.onpointermove = e => e.pointerType === 'mouse' && sugAt !== i && sugMark(i);
+    return li;
+  }));
+  if (!sugRows.length) {
+    const li = cel('li', { className: 'none', role: 'presentation' }), link = cel('button', { type: 'button', textContent: 'Pošalji link' });
+    link.onclick = () => { $('dQ').value = ''; $('dQ').blur(); $('dGo').click(); };
+    li.append(cel('span', { textContent: rows ? 'Nitko nema taj username' : 'Nema veze. Pokušaj ponovno.' }), ...rows ? [link] : []);
+    $('dSug').append(li);
+  }
+  sugShow(true);
+  sugRows.length ? sugMark(0) : $('dQ').removeAttribute('aria-activedescendant');
+}
+function sugPick(u) {
+  const pal = friends.find(f => f.friend_id === u.friend_id);
+  palSel = pal ? pal.friend_id : '';
+  palAuto = false;
+  found = pal ? '' : u.username;
+  $('dQ').value = found;
+  $('dQ').blur();
+  duelNew();
+}
+function sugType() {
+  const q = $('dQ').value.trim().toLowerCase(), ask = ++sugAsk;
+  clearTimeout(sugTimer);
+  if (found) { found = ''; duelNew(); }
+  if (q.length < 3) return sugShow(false);
+  sugTimer = setTimeout(async () => {
+    const rows = await findUsers(q);
+    if (ask === sugAsk && document.activeElement === $('dQ')) sugDraw(rows, q);
+  }, 200);
+}
+// On a phone the keyboard covers the lower half: what is above the field leaves, and it slides up (FLIP).
+function findLift(up) {
+  const el = $('dFind'), was = el.getBoundingClientRect().top;
+  $('duel').classList.toggle('finding', up && innerWidth < 800);
+  const d = was - el.getBoundingClientRect().top;
+  if (d && !reduced()) el.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.32,.72,0,1)' });
+  if (!up && duelPhase === 'new') duelCard(duelLvl, true);
+}
+function userSheet() {
+  $('dNameS').close();
+  $('dUserIn').value = myUser || '';
+  $('dUserSay').textContent = '3 do 20 znakova: slova bez kvačica, brojke, točka, crtica';
+  $('dUserSave').disabled = true;
+  $('dUser').showModal();
+  $('dUserIn').focus();
+}
+$('dQ').onfocus = () => {
+  if (!authGet()) { $('dQ').blur(); return $('acctBar').onclick(); }   // signed out: sign in first
+  if (myUser === '') { $('dQ').blur(); return userSheet(); }
+  palAuto = false;
+  palSel = '';
+  findLift(true);
+  if (!found) sugType();
+};
+$('dQ').onblur = () => { sugAsk++; clearTimeout(sugTimer); sugShow(false); findLift(false); };
+$('dQ').oninput = sugType;
+$('dQ').onkeydown = e => {
+  if (e.key === 'Escape') return void $('dQ').blur();
+  if (!$('dSug').classList.contains('open') || !sugRows.length) return;
+  if (e.key === 'Enter') sugPick(sugRows[sugAt]);
+  if (/^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); sugMark((sugAt + (e.key === 'ArrowDown' ? 1 : -1) + sugRows.length) % sugRows.length); }
+};
+$('dSug').onpointerdown = $('dQX').onpointerdown = e => e.preventDefault();   // the field keeps its focus until the choice
+$('dQX').onclick = () => { $('dQ').value = ''; sugType(); $('dQ').focus(); };
+let userAsk = 0;
+$('dUserIn').oninput = async () => {
+  const n = $('dUserIn').value.trim().toLowerCase(), ask = ++userAsk, say = t => $('dUserSay').textContent = t;
+  $('dUserSave').disabled = true;
+  if (!/^[a-z0-9._-]{3,20}$/.test(n)) return say('3 do 20 znakova: slova bez kvačica, brojke, točka, crtica');
+  const rows = await findUsers(n);
+  if (ask !== userAsk) return;
+  const taken = rows?.some(u => u.username === n);
+  say(!rows ? 'Nema veze. Pokušaj ponovno.' : taken ? 'Zauzet, probaj drugi' : n === myUser ? 'To je tvoj username' : 'Slobodan');
+  $('dUserSave').disabled = !rows || taken || n === myUser;
+};
+$('dUserSave').onclick = async () => {
+  const n = $('dUserIn').value.trim().toLowerCase();
+  $('dUserSave').disabled = true;
+  const r = await social('usernames?on_conflict=user_id', { method: 'POST', body: JSON.stringify({ user_id: authGet()?.id, username: n }), headers: { Prefer: 'resolution=merge-duplicates' } });
+  if (!r?.ok) { $('dUserSave').disabled = false; return $('dUserSay').textContent = r?.status === 409 ? 'Zauzet, probaj drugi' : 'Nije spremljeno. Pokušaj ponovno.'; }
+  myUser = n;
+  $('dUser').close();
+};
+$('dUserGo').onclick = userSheet;
+$('dUserIn').onkeydown = e => { if (e.key === 'Enter' && !$('dUserSave').disabled) $('dUserSave').click(); };
+
 // --- Online and live invitations: every signed-in app listens on its own public channel "u-<account>"; only who
 // knows the account (a friend) can ask there. A ping is answered while the app is on screen. ---
 const INVITE_MS = 180000, ONLINE_MS = 12000;
@@ -866,19 +992,21 @@ async function palLive(f, btn) {
 }
 async function palChallenge(f, btn) {
   const lvl = await palLevel(btn);
-  startGame(makeDaily('r' + Math.random(), lvl), lvl, { challenge: { to_id: f.friend_id, to_name: f.name } });
+  startGame(makeDaily('r' + Math.random(), lvl), lvl, { challenge: { to_id: f.friend_id, to_user: f.user, to_name: f.name } });
   say(`Riješi sada. Kad završiš, šalje se samo: *${f.name}*.`, 6000);
 }
+const sendSaid = {};   // queue key → what send_challenge answered
 // A game started by "Pošalji izazov" is solved: it goes to that friend by itself (kept until the server has it).
 async function challengeSend() {
-  const { to_id, to_name } = task.challenge, key = to_id + task.givens.join('');
-  stash('sudokuSends', q => ({ ...q, [key]: { to_id, to_name, from_name: duelName() || 'Prijatelj', givens: task.givens.join(''), steps: recording(), level: task.level, ms: Math.round(state().elapsed) } }));
+  const { to_id, to_user, to_name } = task.challenge, key = (to_id || to_user) + task.givens.join('');
+  stash('sudokuSends', q => ({ ...q, [key]: { to_id, to_user, to_name, from_name: duelName() || 'Prijatelj', givens: task.givens.join(''), steps: recording(), level: task.level, ms: Math.round(state().elapsed) } }));
   delete task.challenge;
   saveState();
   const line = $('solvedText').textContent;
   $('solvedText').textContent = `${line} · Šaljem izazov…`;
   await inbox();
-  $('solvedText').textContent = `${line} · ${stashed('sudokuSends', {})[key] ? `Izazov još nije poslan, ide kad bude mreže: ${to_name}` : `Izazov poslan: ${to_name}`}`;
+  const no = { pending: `${to_name} već ima tvoj izazov na čekanju`, none: `nitko nema username ${to_name}`, noname: 'prvo izaberi svoj username' }[sendSaid[key]];
+  $('solvedText').textContent = `${line} · ${no ? `Izazov nije poslan: ${no}` : stashed('sudokuSends', {})[key] ? `Izazov još nije poslan, ide kad bude mreže: ${to_name}` : `Izazov poslan: ${to_name}`}`;
 }
 // The board's "Odustani": out of a duel or an Izazov (one sent to my account is declined, so the sender hears), or
 // "Izazovi" called off while still solving: the sudoku stays as an ordinary game.
