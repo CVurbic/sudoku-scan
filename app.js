@@ -36,7 +36,7 @@ function go(v) {
   $('tabGames').ariaCurrent = v === 'games' ? 'page' : null;
   $('tabPast').ariaCurrent = v === 'past' ? 'page' : null;
   say('');   // a message belongs to the screen it was said on
-  ({ games: showGames, past: showPast, menu: showMenu, lead: showRanks, drill: showDrill, game: placeBubble, tmenu: showTmenu, tango: drawTango, nit: drawNit, mino: drawMino, pas: drawPas, mj: drawMj, xw: showXw, xwplay: drawXw, duel: duelShow })[v]();
+  ({ games: showGames, past: showPast, menu: showMenu, lead: showRanks, drill: showDrill, game: placeBubble, tmenu: showTmenu, tango: drawTango, nit: drawNit, mino: drawMino, pas: drawPas, mj: drawMj, xw: showXw, xwplay: drawXw, duel: duelEnter })[v]();
   showRail();
 }
 

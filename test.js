@@ -1530,8 +1530,8 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   r.on('pageerror', e => console.log('PAGE ERROR', e.message));
   await r.setViewport({ width: 390, height: 844 });
   await r.goto(sent.url.replace(/^https?:\/\/[^/]+/, 'http://localhost:8768'));
-  await r.waitForFunction(() => view === 'duel' && !dLobby.hidden);
-  assert.deepStrictEqual(await r.evaluate(() => [dTitle.textContent.split(' ')[0], dGo.textContent, dFoe.textContent, duel.givens.join(''), duel.ghost.ms, duelSock]),
+  await r.waitForFunction(() => view === 'duel' && duelPhase === 'lobby');
+  assert.deepStrictEqual(await r.evaluate(() => [dHead.textContent, dGo.textContent, dCard.querySelector('.foe .n').textContent, duel.givens.join(''), duel.ghost.ms, duelSock]),
     ['Izazov', 'Kreni', 'Chris', givens, Math.round(ms / 100) * 100, null], 'izazov: the invitation');
   await r.click('#dGo');
   await r.waitForFunction(() => view === 'game' && task.duel && count.hidden && !paused, { timeout: 10000 });
@@ -1546,8 +1546,8 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await r.evaluate(() => { duel.start -= duel.ghost.ms + 5000; });
   await r.waitForFunction(() => race.children[1].querySelector('b').textContent.includes(':'));
   await r.evaluate(() => duel.givens.forEach((g, i) => { if (!g) { sel = i; setCell(duel.solution[i]); } }));
-  await r.waitForFunction(() => view === 'duel' && !dEnd.hidden, { timeout: 10000 });
-  assert.deepStrictEqual(await r.evaluate(() => [dResult.textContent, dGo.textContent]), ['Chris: brže', 'Javi rezultat'], 'izazov: the end');
+  await r.waitForFunction(() => view === 'duel' && duelPhase === 'end', { timeout: 10000 });
+  assert.deepStrictEqual(await r.evaluate(() => [dHead.textContent, dGo.textContent]), ['Chris: brže', 'Javi rezultat'], 'izazov: the end');
   await r.goto('http://localhost:8768/?s=' + new URL(sent.url).searchParams.get('s') + '&iz=1.2.zz');
   await r.waitForFunction(() => msg.textContent === 'Ovaj izazov nije ispravan.');
   await r.browserContext().close();
@@ -1581,34 +1581,32 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await q.evaluate(() => go('games'));
   await q.waitForSelector('#inbox .go', { visible: true });
   await q.evaluate(() => document.querySelector('#inbox .go').click());
-  await q.waitForFunction(() => view === 'duel' && !dLobby.hidden);
+  await q.waitForFunction(() => view === 'duel' && duelPhase === 'lobby');
   await q.click('#dGo');
   await q.waitForFunction(() => view === 'game' && task.duel && count.hidden && !paused, { timeout: 10000 });
   await q.evaluate(() => duel.givens.forEach((g, i) => { if (!g) { sel = i; setCell(duel.solution[i]); } }));
-  await q.waitForFunction(() => view === 'duel' && !dEnd.hidden && dGo.hidden && calls.some(c => c[0] === 'PATCH' && c[2].reply_ms > 0), { timeout: 10000 });
+  await q.waitForFunction(() => view === 'duel' && duelPhase === 'end' && dGo.hidden && calls.some(c => c[0] === 'PATCH' && c[2].reply_ms > 0 && ghostRun(c[2].reply_steps, duelBlanks())), { timeout: 10000 });
   // A live duel makes friends too.
   await q.evaluate(u => { duel.foe = null; duelHear({ id: 'zzzzzz', u, name: 'Ana', round: duel.round, level: duel.level, givens: duel.givens.join('') }); }, U(3));
   await q.waitForFunction(u => calls.some(c => c[1] === 'rpc/befriend' && c[2].other === u && c[2].other_name === 'Ana'), { timeout: 10000 }, U(3));
   // The duel screen's friends: offline a challenge; online (answers a ping) also live, and the invitation arrives.
   await p.evaluate(() => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); duel = null; go('menu'); duelBtn.click(); });
-  await p.waitForFunction(() => !dPals.hidden && dPals.textContent.startsWith('Ostali'));
+  await p.waitForFunction(() => dWho.children.length === 2 && dGo.textContent === 'Pošalji izazov' && dLater.hidden && dSub.textContent.startsWith('Marko'));
   await q.evaluate(u => { friends = [{ friend_id: u, name: 'Chris' }]; palConnect(); }, U(1));
-  await p.waitForFunction(() => dPals.textContent.startsWith('Sada online') && dPals.querySelector('.live'), { timeout: 30000 });
-  await p.evaluate(() => dPals.querySelector('.live').click());   // the list redraws under puppeteer's pointer
+  await p.waitForFunction(() => dGo.textContent === 'Igraj uživo' && !dLater.hidden && dWho.querySelector('.dav.on'), { timeout: 30000 });
+  await p.evaluate(() => dGo.click());
   await q.waitForFunction(() => /Chris te zove uživo/.test(document.getElementById('inbox').textContent), { timeout: 10000 });
   await q.evaluate(() => { say(''); go('games'); });
   await q.evaluate(() => document.querySelector('#inbox .go').click());
-  await q.waitForFunction(() => view === 'duel' && !dLobby.hidden);
+  await q.waitForFunction(() => view === 'duel' && duelPhase === 'lobby');
   assert.strictEqual(await q.evaluate(() => duel.duel), await p.evaluate(() => duel.duel), 'prijatelji: live, the same duel');
   await p.evaluate(() => duelQuit());
   await q.evaluate(() => duelQuit());
-  // "Izazovi" there: solve a new one, it is sent by itself.
+  // "Pošalji izazov" there: solve a new one, it is sent by itself.
   await p.evaluate(() => { calls.length = 0; go('menu'); duelBtn.click(); });
-  await p.waitForFunction(() => view === 'duel' && !dPals.hidden && dPals.querySelector('button'));   // the list redraws as friends come online
-  await p.evaluate(() => [...dPals.querySelectorAll('button')].find(b => b.textContent === 'Izazovi').click());
-  assert.ok(await p.evaluate(() => lvPick.open && lvTitle.textContent === 'Izazov za: Marko'), 'prijatelji: the level is asked');
-  await p.evaluate(() => lvKeys.children[0].click());
-  await p.waitForFunction(() => view === 'game' && task.challenge && task.log && task.level === 0 && !lvPick.open);
+  await p.waitForFunction(() => view === 'duel' && duelPhase === 'new' && palCur);
+  await p.evaluate(() => { duelCard(0, true); (dLater.hidden ? dGo : dLater).click(); });
+  await p.waitForFunction(() => view === 'game' && task.challenge && task.log && task.level === 0);
   assert.deepStrictEqual(await p.evaluate(() => [hintBtn.hidden, candsBtn.hidden, techs.hidden, timer.hidden]), [true, true, true, false], 'prijatelji: an izazov is solved alone, like the daily');
   await p.evaluate(() => { const i = task.givens.indexOf(0); sel = i; setCell(task.solution[i]); });
   assert.strictEqual(await p.evaluate(() => inputs[task.givens.indexOf(0)].classList.contains('ok')), false, 'prijatelji: nothing judged');
@@ -1618,10 +1616,8 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   assert.deepStrictEqual(await p.evaluate(() => ['challenge' in task, giveUp.hidden, view]), [false, true, 'game'], 'odustani: the challenge called off');
   assert.deepStrictEqual(await p.evaluate(() => [hintBtn.hidden, inputs[task.givens.indexOf(0)].classList.contains('ok')]), [false, true], 'odustani: the help is back');
   await p.evaluate(() => { go('menu'); duelBtn.click(); });
-  await p.waitForFunction(() => view === 'duel' && !dPals.hidden && dPals.querySelector('button'));   // the list redraws as friends come online
-  await p.evaluate(() => [...dPals.querySelectorAll('button')].find(b => b.textContent === 'Izazovi').click());
-  assert.ok(await p.evaluate(() => lvPick.open && lvTitle.textContent === 'Izazov za: Marko'), 'prijatelji: the level is asked');
-  await p.evaluate(() => lvKeys.children[1].click());
+  await p.waitForFunction(() => view === 'duel' && duelPhase === 'new' && palCur);
+  await p.evaluate(() => { duelCard(1, true); (dLater.hidden ? dGo : dLater).click(); });
   await p.waitForFunction(() => view === 'game' && task.challenge && task.log);
   await p.evaluate(() => task.givens.forEach((g, i) => { if (!g) { sel = i; setCell(task.solution[i]); } }));
   await p.waitForFunction(() => solved.open && /Izazov poslan: Marko/.test(solvedText.textContent) && calls.some(c => c[0] === 'POST' && c[1] === 'challenges' && !c[2].steps.startsWith('_')), { timeout: 10000 });
@@ -1639,6 +1635,52 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   assert.strictEqual(await p.evaluate(() => duelStats().find(x => x.name === 'Marko').won), 1, 'izazov po računu: counted');
   await p.click('#inbox .x');
   await p.waitForFunction(() => document.getElementById('inbox').hidden);
+  // The screen: a score per level, what is new, the games, the race.
+  const theirs = String(row.steps).replace(/^_/, ''), ago = h => new Date(Date.now() - h * 36e5).toISOString(), base = { ...row, from_id: U(1), created_at: ago(1), level: 1 };
+  await p.evaluate(() => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); localStorage.duelLog = '{}'; });
+  await fake(p, U(1), [{ ...base, id: U(4), reply_ms: row.ms + 60000, reply_steps: theirs }, { ...base, id: U(5), reply_ms: row.ms - 1000, created_at: ago(2) },
+    { ...base, id: U(6), level: 2, reply_ms: null }, { ...base, id: U(7), level: 0, from_id: U(2), to_id: U(1), from_name: 'Marko', reply_ms: null }]);
+  await p.evaluate(() => { duelLvl = 0; go('menu'); duelBtn.click(); });
+  const faces = () => p.evaluate(() => [...dCards.children].map(b => [b.querySelector('strong').textContent, b.querySelector('.dline').textContent]));
+  await new Promise(r => setTimeout(r, 1200));   // the digit has rolled over
+  assert.deepStrictEqual([await faces(), await p.evaluate(() => [duelLvl, dSub.textContent, dGo.textContent])],
+    [[['vs', 'Još niste igrali'], ['1:1', '2 novaPogledaj rezultate'], ['vs', 'Čeka odgovor']], [1, 'Marko, ukupno 1 : 1', 'Revanš']], 'izazovi: opens on the news, a score per level');
+  assert.ok(await p.evaluate(() => calls.filter(c => c[0] === 'PATCH' && c[2].seen).length) >= 2, 'izazovi: seen, both');
+  assert.match(await p.evaluate(() => dInbox.innerText), /Marko te izaziva\s+Lagano/, 'izazovi: one to play, there too');
+  await p.click('#dCards [aria-current="true"]');
+  await new Promise(r => setTimeout(r, 300));   // the sheet slides in
+  assert.deepStrictEqual(await p.evaluate(() => [dGames.open, dGamesT.textContent, [...dGamesL.children].map(li => [li.querySelector('.r').textContent, !!li.querySelector('.can'), !!li.querySelector('.mb')])]),
+    [true, 'Marko ukupno 1 : 1', [['Čeka odgovor', false, true], ['NovoTi brže za 1:00', true, true], ['Novo' + 'Marko brže za 1,00\u00a0s', false, true]]], 'izazovi: the games, a race where both recordings are');
+  await p.click('#dGamesL .can');
+  await p.waitForFunction(() => dGamesL.querySelectorAll('.dlane .dav').length === 2 && /^\d+:\d\d$/.test(dGamesL.querySelector('.can .r').textContent));
+  await p.waitForFunction(() => /^Izjednačeno$|stanka|sporije/.test(dGamesL.querySelector('.can .r').textContent), { timeout: 15000 });
+  await p.waitForFunction(() => !dGamesL.querySelector('.drace') && dGamesL.querySelector('.can .r').textContent === 'NovoTi brže za 1:00', { timeout: 5000 });
+  assert.deepStrictEqual(await p.evaluate(() => {   // why it was lost: the slower one's longest stop
+    const li = document.createElement('div'), t = document.createElement('span'), r = document.createElement('span'), keep = window.matchMedia;
+    li.innerHTML = ''; t.className = 't'; r.className = 'r'; li.append(t, r); document.body.append(li);
+    window.matchMedia = () => ({ matches: true });   // reduced motion: the end at once
+    const zeros = '0'.repeat(3) + '1'.repeat(78), steps = (...at) => ghostSteps([...zeros].map(Number), at.map((ms, i) => [i, 1, ms]));
+    li.game = { givens: zeros, mine: steps(10000, 20000, 30000), his: steps(5000, 65000, 70000), ms: 30000, foeMs: 70000, foe: 'Ana' };
+    raceRun(li);
+    const out = [r.textContent, li.querySelectorAll('.lead').length, li.querySelector('.lead').textContent];
+    stopRace(); li.remove(); window.matchMedia = keep;
+    return out;
+  }), ['Ana: stanka 1:00 na 2. polju', 1, 'T'], 'utrka: the reason');
+  await p.evaluate(() => dGames.close());
+  await p.keyboard.press('ArrowRight');
+  assert.deepStrictEqual(await p.evaluate(() => [duelLvl, dGo.textContent !== 'Revanš']), [2, true], 'izazovi: arrows');
+  await p.click('#dMore');
+  assert.ok(await p.evaluate(() => dNameS.open && dName.value === 'Chris'), 'izazovi: my name in ⋯');
+  await p.evaluate(() => dNameS.close());
+  // A server without reply_steps (400): the time goes alone.
+  await q.evaluate(async id => {
+    const f = window.fetch;
+    window.fetch = (u, o = {}) => o.method === 'PATCH' && /reply_steps/.test(o.body) ? Promise.resolve(new Response('{}', { status: 400 })) : f(u, o);
+    calls.length = 0;
+    localStorage.sudokuReplies = JSON.stringify({ [id]: { ms: 5000, steps: '1.2' } });
+    await inbox();
+  }, U(9));
+  assert.deepStrictEqual(await q.evaluate(() => [calls.find(c => c[0] === 'PATCH')[2], localStorage.sudokuReplies]), [{ reply_ms: 5000 }, '{}'], 'izazov po računu: an older server');
   await q.browserContext().close();
   await ctx.close();
   console.log('izazov: link, recording, race, result, bad link; by account: friend, send, card, reply');
@@ -1665,7 +1707,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await A.evaluate(() => { localStorage.duelName = 'Chris'; go('menu'); });
   await A.reload();
   await A.click('#duelBtn');
-  await A.click('#dLv button:nth-child(1)');
+  await A.evaluate(() => duelCard(0, true));
   await A.click('#dGo');
   await A.waitForFunction(() => window.shared);
   const invite = await A.evaluate(() => window.shared);
@@ -1673,8 +1715,8 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await B.goto('http://localhost:8768/');
   await B.evaluate(() => localStorage.duelName = 'Ana');
   await B.goto(invite.replace(/^https?:\/\/[^/]+/, 'http://localhost:8768'));
-  await A.waitForFunction(() => document.getElementById('dFoe').textContent === 'Ana');
-  await B.waitForFunction(() => document.getElementById('dFoe').textContent === 'Chris');
+  await A.waitForFunction(() => document.querySelector('#dCard .foe .n')?.textContent === 'Ana');
+  await B.waitForFunction(() => document.querySelector('#dCard .foe .n')?.textContent === 'Chris');
   await A.click('#dGo');
   await B.click('#dGo');
   for (const p of players.map(o => o.p)) await p.waitForFunction(() => view === 'game' && task.duel && !count.hidden);
@@ -1695,22 +1737,23 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await B.reload();
   await B.waitForFunction(() => view === 'game' && task.duel && inputs.filter((x, i) => x.value && !task.givens[i]).length === 5);
   await fill(A, 81);
-  await A.waitForFunction(() => view === 'duel' && dResult.textContent === 'Prvi na cilju!', { timeout: 10000 });
+  await A.waitForFunction(() => view === 'duel' && dHead.textContent === 'Prvi na cilju!', { timeout: 10000 });
   await B.waitForFunction(() => /\d:\d\d/.test(race.children[1].querySelector('b').textContent));
   await fill(B, 81);
-  await B.waitForFunction(() => view === 'duel' && dResult.textContent === 'Chris: brže', { timeout: 10000 });
-  await A.waitForFunction(() => dResult.textContent === 'Pobjeda!');
+  await B.waitForFunction(() => view === 'duel' && dHead.textContent === 'Chris: brže', { timeout: 10000 });
+  await A.waitForFunction(() => dHead.textContent === 'Pobjeda!');
   const log = p => p.evaluate(() => Object.values(JSON.parse(localStorage.duelLog)).map(e => [e.foe, e.ms < e.foeMs, e.ms > 0 && e.foeMs > 0]));
   assert.deepStrictEqual([await log(A), await log(B)], [[['Ana', true, true]], [['Chris', false, true]]], 'duel: both logs');
   await A.click('#dAnalysis');
   assert.ok(await A.evaluate(() => analysis.open && +aRange.max >= duelBlanks() && aGrid.children.length === 81), 'duel: Analiza of my own solve');
   await A.click('#aClose');
-  const score = p => p.evaluate(() => [!dScore.hidden, dTotal.textContent, [...dScoreRow.querySelectorAll('b')].map(b => b.textContent).join(':')]);
-  assert.deepStrictEqual([await score(A), await score(B)], [[true, 'Ukupno, 1 duel', '1:0'], [true, 'Ukupno, 1 duel', '0:1']], 'duel: the score on the end card');
+  for (const p of [A, B]) await p.waitForFunction(() => dCard.querySelector('.dline').textContent.includes('brže za') && !dCard.querySelector('.dg i'));
+  const score = p => p.evaluate(() => [dSub.textContent, dCard.querySelector('strong').textContent, !!dCard.querySelector('.can')]);
+  assert.deepStrictEqual([await score(A), await score(B)], [['Ana, ukupno 1 : 0', '1:0', true], ['Chris, ukupno 0 : 1', '0:1', true]], 'duel: the score on the end card, and a race');
   assert.deepStrictEqual(await A.evaluate(() => [localStorage.sudokuTask ?? null, (JSON.parse(localStorage.sudokuHistory || '[]')).length]), [null, 0], 'duel: not a task, not in Povijest');
   const first = await A.evaluate(() => duel.givens.join(''));
   await B.click('#dGo');
-  await A.waitForFunction(() => view === 'duel' && !dLobby.hidden && duel.round === 1);
+  await A.waitForFunction(() => view === 'duel' && duelPhase === 'lobby' && duel.round === 1);
   assert.notStrictEqual(await A.evaluate(() => duel.givens.join('')), first, 'duel: a rematch has a new sudoku');
   await A.click('#dGo');
   for (const p of [A, B]) await p.waitForFunction(() => view === 'game' && task.duel && task.round === 1);
@@ -1723,27 +1766,30 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await A.evaluate(() => { localStorage.duelLog = JSON.stringify({ a: { at: 1, foe: 'ana', ms: 5, foeMs: 9 }, b: { at: 3, foe: 'Ana', ms: null, foeMs: 9 }, c: { at: 2, foe: 'Ana', ms: 7, foeMs: 7 },
     d: { at: 4, foe: 'Marko', ms: 8, foeMs: null } }); });
   await A.click('#duelBtn');
+  await A.click('#dAll');
   assert.deepStrictEqual(await A.evaluate(() => [...dList.children].map(li => [li.querySelector('.t b').textContent, li.querySelector('.n').textContent, /(\d+) duel/.exec(li.textContent)[1]])),
     [['Marko', '1 : 0', '1'], ['Ana', '1 : 1', '3']], 'duel: the friends list');
+  await A.evaluate(() => { dFriends.close(); duelCard(0, true); });
   // The code: typed instead of the link; both make the same sudoku from it.
   // The fake socket has no channels: B leaves the old duel first, or its state would reach A's new one.
   await B.evaluate(() => duelQuit());
   await A.click('#dGo');
-  await A.waitForFunction(() => view === 'duel' && !dLobby.hidden);
+  await A.waitForFunction(() => view === 'duel' && duelPhase === 'lobby');
   const code = await A.evaluate(() => dKod.textContent);
   assert.ok(/^L[ABCDEFGHJKMNPQRSTUVWXYZ2-9]{5}$/.test(code), 'duel: the code ' + code);
   await B.click('#duelBtn');
-  assert.deepStrictEqual(await B.evaluate(() => [dJoin.hidden, dHave.hidden]), [true, false], 'duel: the code field is closed');
+  assert.deepStrictEqual(await B.evaluate(() => [dJoin.open, dHave.hidden]), [false, false], 'duel: the code field is closed');
   await B.click('#dHave');
-  assert.ok(await B.evaluate(() => !dJoin.hidden && dHave.hidden && dJoinGo.disabled), 'duel: Imam kod opens the field, Pridruži se locked');
+  assert.ok(await B.evaluate(() => dJoin.open && dJoinGo.disabled), 'duel: Imam kod opens the field, Pridruži se locked');
+  await new Promise(r => setTimeout(r, 300));   // the sheet slides in
   await B.type('#dCode', 'xk7m2q');
   assert.deepStrictEqual(await B.evaluate(() => [dCode.value, dSay.textContent, dJoinGo.disabled, dCode.classList.contains('bad')]), ['XK7M2Q', 'Taj kod ne postoji', true, true], 'duel: a wrong code');
   await B.evaluate(() => { dCode.value = ''; });
   await B.type('#dCode', code.toLowerCase());
   assert.deepStrictEqual(await B.evaluate(() => [dSay.textContent, dJoinGo.disabled]), ['Lagano sudoku', false], 'duel: a good code');
   await B.click('#dJoinGo');
-  await B.waitForFunction(() => view === 'duel' && !dLobby.hidden && duel.start === null);
-  await A.waitForFunction(() => document.getElementById('dFoe').textContent === 'Ana');
+  await B.waitForFunction(() => view === 'duel' && duelPhase === 'lobby' && duel.start === null);
+  await A.waitForFunction(() => document.querySelector('#dCard .foe .n')?.textContent === 'Ana');
   assert.strictEqual(await A.evaluate(() => duel.givens.join('')), await B.evaluate(() => duel.givens.join('')), 'duel: the same sudoku from the code');
   assert.strictEqual(await B.evaluate(() => dKod.textContent), code, 'duel: the code in both rooms');
   // Watching: the one who is done sees the other's board live; nothing was sent before that.
@@ -1753,10 +1799,10 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   assert.strictEqual(await B.evaluate(() => duel.foe.values), null, 'duel: no board sent during the race');
   await fill(A, 5);
   await fill(B, 81);
-  await B.waitForFunction(() => view === 'duel' && dResult.textContent === 'Prvi na cilju!', { timeout: 10000 });
+  await B.waitForFunction(() => view === 'duel' && dHead.textContent === 'Prvi na cilju!', { timeout: 10000 });
   await B.waitForFunction(() => !dWatch.hidden);
   await B.click('#dWatch');
-  assert.deepStrictEqual(await B.evaluate(() => [dWatchCard.hidden, dEnd.hidden, dGo.hidden, dWBack.hidden, dWN.textContent.startsWith('5 od '), dWLive.textContent]), [false, true, true, false, true, 'Uživo'], 'duel: the watch screen');
+  assert.deepStrictEqual(await B.evaluate(() => [dWatchCard.hidden, dCard.hidden, dGo.hidden, dWBack.hidden, dWN.textContent.startsWith('5 od '), dWLive.textContent]), [false, true, true, false, true, 'Uživo'], 'duel: the watch screen');
   const cells = p => p.evaluate(() => [...dWGrid.children].map(e => e.textContent).join(''));
   const mine = p => p.evaluate(() => [...inputs].map(x => x.value || '').join(''));
   assert.strictEqual(await cells(B), await mine(A), 'duel: the watched board is the friend\'s');
@@ -1778,10 +1824,10 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await B.click('#dWCmp');
   assert.ok(await B.evaluate(() => dWMine.hidden && dWCap.hidden), 'duel: compare closed');
   await B.click('#dWBack');
-  assert.deepStrictEqual(await B.evaluate(() => [dEnd.hidden, dGo.hidden, dWatchCard.hidden, dWatch.hidden]), [false, false, true, false], 'duel: back to the result');
+  assert.deepStrictEqual(await B.evaluate(() => [dCard.hidden, dGo.hidden, dWatchCard.hidden, dWatch.hidden]), [false, false, true, false], 'duel: back to the result');
   await B.click('#dWatch');
   await fill(A, 81);
-  await B.waitForFunction(() => view === 'duel' && dWatchCard.hidden && !dEnd.hidden && dResult.textContent === 'Pobjeda!', { timeout: 10000 });
+  await B.waitForFunction(() => view === 'duel' && dWatchCard.hidden && duelPhase === 'end' && dHead.textContent === 'Pobjeda!', { timeout: 10000 });
   for (const o of players) await o.ctx.close();
   console.log('duel: invite link, code, watch, notes, picked digit, clear board, compare, hundredths, lobby, countdown, race, reload, winner, logs, rematch, quit');
   }

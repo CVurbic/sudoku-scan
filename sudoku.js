@@ -674,8 +674,9 @@ function showMenu() {
   $('historyAll').lastChild.textContent = `Povijest (${list.length})`;
 }
 // The card in the middle: where the strip scrolls (phone) it goes there; where all three are side by side it is lit.
-const cardStep = () => { const [a, b] = $('homeDays').children; return b.offsetLeft - a.offsetLeft; };
-const cardsScroll = () => $('homeDays').scrollWidth > $('homeDays').clientWidth + 1;
+// These three also serve the duel screen's strip (duel.js).
+const cardStep = (s = $('homeDays')) => { const [a, b] = s.children; return b.offsetLeft - a.offsetLeft; };
+const cardsScroll = (s = $('homeDays')) => s.scrollWidth > s.clientWidth + 1;
 function toCard(i, still) {
   if (still || !cardsScroll()) setCard(i, still);
   if (cardsScroll()) $('homeDays').scrollTo({ left: i * cardStep(), behavior: still || reduced() ? 'instant' : 'smooth' });
@@ -687,13 +688,16 @@ function setCard(i, still) {
   const sts = readDay(dayOn).levels, st = sts[i], next = sts.findIndex(x => !x?.solvedAt), low = l => DAILY[l][0].toLowerCase(), t = $('cardGo').firstChild;
   const text = next < 0 ? dayOn === dayKey() ? `Nova igra, ${low(i)}` : 'Današnji sudoku' : st?.solvedAt ? `Dalje na ${low(next)}` : st?.elapsed ? 'Nastavi' : `Igraj ${low(i)}`;
   $('cardGo').onclick = next < 0 ? dayOn === dayKey() ? () => newRandom(i, $('cardGo')) : () => { dayOn = dayKey(); showMenu(); } : st?.solvedAt ? () => toCard(next) : openCard;
+  fadeText(t, text, still);
+}
+function fadeText(t, text, still) {
   if (t.textContent === text) return;
   t.textContent = text;
   if (!still && !reduced()) t.animate([{ opacity: .25, filter: 'blur(3px)' }, { opacity: 1, filter: 'blur(0)' }], { duration: 180, easing: 'cubic-bezier(.23,1,.32,1)' });
 }
-function cardDepth() {   // the neighbours a little smaller and paler, following the finger
-  const p = cardsScroll() ? $('homeDays').scrollLeft / cardStep() : null;
-  [...$('homeDays').children].forEach((b, i) => {
+function cardDepth(s = $('homeDays')) {   // the neighbours a little smaller and paler, following the finger
+  const p = cardsScroll(s) ? s.scrollLeft / cardStep(s) : null;
+  [...s.children].forEach((b, i) => {
     const d = p === null ? 0 : Math.min(1, Math.abs(p - i));
     b.firstChild.style.transform = d ? `scale(${1 - .07 * d})` : '';
     b.firstChild.style.opacity = d ? 1 - .45 * d : '';

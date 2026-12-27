@@ -61,16 +61,27 @@
     <button id="frClose">Zatvori</button>
   </div>
 </dialog>
-<dialog id="lvPick" aria-labelledby="lvTitle">
+<!-- The duel screen's sheets: the games with one friend, all duels, a code, my name. -->
+<dialog id="dGames" class="msheet" aria-labelledby="dGamesT">
+  <div class="sheet"><h2 id="dGamesT"></h2><p id="dGamesHint">Prijeđi mišem ili dodirni partiju za utrku.</p><ul id="dGamesL"></ul></div>
+</dialog>
+<dialog id="dFriends" class="msheet" aria-labelledby="dFriendsT">
+  <div class="sheet"><h2 id="dFriendsT">Tvoji dueli</h2><p id="dNone">Još nema duela.</p><ul id="dList"></ul></div>
+</dialog>
+<dialog id="dJoin" class="msheet" aria-labelledby="dJoinT">
   <div class="sheet">
-    <h2 id="lvTitle"></h2>
-    <div id="lvKeys" class="lvkeys">
-      <button><span data-stairs="0"></span><b>Lagano</b></button>
-      <button><span data-stairs="1"></span><b>Srednje</b></button>
-      <button><span data-stairs="2"></span><b>Teško</b></button>
-    </div>
-    <form method="dialog"><button>Odustani</button></form>
+    <h2 id="dJoinT">Imam kod</h2>
+    <input id="dCode" class="field" maxlength="6" placeholder="······" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="Kod duela">
+    <p id="dSay" role="status"></p>
+    <button id="dJoinGo" class="dbtn main" disabled>Pridruži se</button>
   </div>
+</dialog>
+<dialog id="dNameS" class="msheet" aria-labelledby="dNameT">
+  <form class="sheet" method="dialog">
+    <h2 id="dNameT">Tvoje ime <small>vidi ga prijatelj</small></h2>
+    <input id="dName" class="field" maxlength="20" autocomplete="nickname" placeholder="Tvoje ime" aria-label="Tvoje ime u duelu">
+    <button class="dbtn main">Gotovo</button>
+  </form>
 </dialog>
 <dialog id="analysis" aria-labelledby="aTitle">
   <div class="ahead"><h2 id="aTitle">Kako si riješio</h2><b id="aTime"></b></div>
@@ -390,8 +401,8 @@
   <div class="mtop"><h1 id="menuTitle"></h1><p id="menuDate"></p></div>
   <p id="dayLate" class="late" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6L4 8.7"/><path d="M4 4v4.7h4.7"/><path d="M12 8v4l3 2"/></svg>Naknadno: sat ide kao i inače, rezultat je samo tvoj. Vidjet ćeš koje bi mjesto bio.</p>
   <!-- A card per level in its colour: swiped on the phone, side by side on a big screen (showMenu). -->
-  <div id="homeDays"></div>
-  <div id="menuDots"></div>
+  <div id="homeDays" class="strip"></div>
+  <div id="menuDots" class="dots"></div>
   <button id="cardGo"><b></b></button>
   <button id="homeResume" class="key" hidden><canvas></canvas><span class="hmeta"><b>Nastavi</b><small id="resumeText"></small></span><span class="play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg></span></button>
   <div class="mlinks">
@@ -491,27 +502,17 @@
   </div>
 </section>
 
+<!-- data-in: the phases a part shows in (duelShow): new, lobby, end, watch. -->
 <section id="duel" hidden>
-  <div class="bar"><button id="duelBack"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Izbornik</button></div>
-  <div class="dcard" id="dNew">
-    <h2>Izazovi prijatelja</h2>
-    <p>Isti sudoku, oboje krećete istovremeno. Bez Savjeta.</p>
-    <div class="seg" id="dLv"><button>Lagano</button><button>Srednje</button><button>Teško</button></div>
-  </div>
-  <div class="dcard" id="dLobby" hidden>
-    <h2 id="dTitle"></h2>
-    <p>Kreće kad ste oboje spremni.</p>
-    <div class="dkod"><span id="dKod"></span><button id="dCopy" aria-label="Kopiraj kod"><span>Kopiraj</span></button></div>
-    <div class="dwho"><span class="dav"></span><b id="dMe"></b><small id="dMeS"></small></div>
-    <div class="dwho foe"><span class="dav"></span><b id="dFoe"></b><small id="dFoeS"></small></div>
-  </div>
-  <div class="dcard" id="dPals" hidden></div>
-  <div class="dcard" id="dEnd" hidden>
-    <h2 id="dResult" role="status"></h2>
-    <p id="dResultSub"></p>
-    <div id="dTimes"><div><span></span><b></b></div><div><span></span><b></b></div></div>
-    <button id="dAnalysis" class="dbtn" hidden>Analiza</button>
-  </div>
+  <header class="bar">
+    <button id="duelBack"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Sudoku</button>
+    <button id="dMore" aria-label="Tvoje ime" data-in="new lobby"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/></svg></button>
+  </header>
+  <div class="mtop" data-in="new lobby end"><h1 id="dHead" role="status"></h1><p id="dSub"></p></div>
+  <div id="dCards" class="strip" data-in="new"></div>
+  <div id="dDots" class="dots" data-in="new"></div>
+  <div id="dWho" data-in="new"></div>
+  <div id="dCard" data-in="lobby end"></div>
   <div class="dcard" id="dWatchCard" hidden>
     <div class="dwatch foe"><span class="dav" id="dWAv"></span><div class="dwt"><b id="dWFoe"></b><small id="dWN"></small></div><span id="dWLive" class="dlive">Uživo</span><span id="dWClock" class="dclock"></span></div>
     <div id="dWPair">
@@ -521,25 +522,21 @@
     </div>
     <div class="dtrack"><div id="dWFill"></div></div>
   </div>
-  <div class="dcard" id="dScore" hidden>
-    <h3 id="dTotal"></h3>
-    <div id="dScoreRow"><div><b></b><span></span></div><span aria-hidden="true">:</span><div><b></b><span></span></div></div>
-  </div>
-  <input id="dName" class="field" maxlength="20" autocomplete="nickname" placeholder="Tvoje ime" aria-label="Tvoje ime u duelu">
-  <button id="dGo" class="dbtn main"></button>
-  <div id="dOr" class="dor" aria-hidden="true">ili</div>
-  <button id="dHave" class="dbtn">Imam kod</button>
-  <div id="dJoin" hidden>
-    <input id="dCode" class="field" maxlength="6" placeholder="······" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="Kod duela">
-    <p id="dSay" role="status"></p>
-    <button id="dJoinGo" class="dbtn main" disabled>Pridruži se</button>
-  </div>
-  <button id="dAlt" class="dbtn">Pošalji link ponovno</button>
+  <button id="dGo" data-in="new lobby end"><b></b></button>
+  <button id="dLater" class="dalt" data-in="new">ili pošalji izazov za kasnije</button>
   <button id="dWatch" class="dbtn" hidden>Gledaj uživo</button>
-  <button id="dQuit" class="dbtn">Izađi iz duela</button>
   <button id="dWCmp" class="dbtn" hidden></button>
   <button id="dWBack" class="dbtn" hidden>Natrag na rezultat</button>
-  <div class="dcard" id="dFriends" hidden><h3>Tvoji dueli</h3><ul id="dList"></ul></div>
+  <button id="dNoName" class="dalt" data-in="new lobby">Dodaj svoje ime, da prijatelj zna tko zove</button>
+  <ul id="dInbox" aria-label="Izazovi koji te čekaju" hidden></ul>
+  <div class="mlinks">
+    <button id="dHave" data-in="new"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="12" rx="2"/><path d="M8 10v4M12 10v4M16 10v4"/></svg>Imam kod</button>
+    <button id="dCopy" data-in="lobby"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg><span>Kopiraj kod</span></button>
+    <button id="dAlt" data-in="lobby"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.700-5.700L12 7M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.700 5.700L12 17"/></svg>Pošalji link</button>
+    <button id="dAnalysis" data-in="end"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M5 15l4-5 4 3 6-8"/></svg>Analiza</button>
+    <button id="dAll" data-in="new end"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v6a4 4 0 0 1-8 0zM12 14v5M8 20h8M8 6H4c0 3 1.500 5 4 5M16 6h4c0 3-1.500 5-4 5"/></svg>Tvoji dueli</button>
+    <button id="dQuit" data-in="lobby end"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/></svg>Izađi</button>
+  </div>
 </section>
 
 <nav id="tabs" hidden>

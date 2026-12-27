@@ -37,6 +37,9 @@ function syncKey(k, a, b, ta = 0, tb = 0) {
       if (k === 'tangoDone') {   // date → ms (before 23. 11.: one number, Srednje) or [ms or null] per level
         const p = Array.isArray(x[d]) ? x[d] : [null, x[d], null], q = Array.isArray(y[d]) ? y[d] : [null, y[d], null];
         m[d] = [0, 1, 2].map(i => p[i] == null ? q[i] ?? null : q[i] == null ? p[i] : Math.min(p[i], q[i]));
+      } else if (k === 'duelLog') {   // the same duel: the fuller entry (with the race)
+        const p = JSON.stringify(x[d]), q = JSON.stringify(y[d]);
+        m[d] = q.length > p.length || q.length === p.length && q > p ? y[d] : x[d];
       } else m[d] = sms(y[d]) < sms(x[d]) ? y[d] : x[d];
     }
     return sorted(m);

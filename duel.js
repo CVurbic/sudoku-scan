@@ -7,7 +7,7 @@
 
 const DUEL_WS = 'wss://fgllmnemukhouwyebfop.supabase.co/realtime/v1/websocket?vsn=1.0.0&apikey=' + LB_KEY;
 let duel = null;   // { duel: code, me, level, round, givens, solution, ready, start, ms, values, notes, elapsed, foe, on }
-let duelSock = null, duelRef = 0, duelLvl = 1, duelSent = '', duelJoining = false, duelWatching = false, duelCompare = false, duelWPrev = '';
+let duelSock = null, duelRef = 0, duelLvl = 1, duelSent = '', duelPhase = '', duelWatching = false, duelCompare = false, duelWPrev = '';
 
 const duelName = () => { try { return localStorage.duelName || lbName() || authGet()?.email.split('@')[0] || ''; } catch { return ''; } };
 const duelSave = () => { try { duel ? sessionStorage.sudokuDuel = JSON.stringify(duel) : sessionStorage.removeItem('sudokuDuel'); } catch {} };
@@ -25,6 +25,7 @@ function duelSend() {
   if (!duel) return;
   duelPush('realtime:duel-' + duel.duel, 'broadcast', { type: 'broadcast', event: 's', payload: { id: duel.me, u: authGet()?.id, name: duelName(), level: duel.level,
     round: duel.round, givens: duel.givens.join(''), ready: duel.ready, filled: duelFilled(), ms: duel.ms,
+    steps: duel.ms ? ghostSteps(duel.givens, duel.log ?? []) : undefined,   // done: my whole race, for theirs
     values: duelFoe()?.ms && !duel.ms ? duel.values : undefined,
     notes: duelFoe()?.ms && !duel.ms ? duel.notes : undefined,
     num: duelFoe()?.ms && !duel.ms ? duel.num : undefined } });   // only once the friend is done: they may watch
@@ -59,7 +60,8 @@ function duelHear(m) {
     if (was) { clearBoard(); loadSaved(); if (view === 'game') go('duel'); }   // the last round's board goes
   }
   duel.foe = { id: m.id, name: String(m.name || '').slice(0, 20), round: m.round, ready: m.ready === true,
-    filled: Math.min(81, Math.max(0, m.filled | 0)), ms: Number.isFinite(m.ms) && m.ms > 0 ? m.ms : null, seen: Date.now(), told: duel.foe?.told,
+    filled: Math.min(81, Math.max(0, m.filled | 0)), ms: Number.isFinite(m.ms) && m.ms > 0 ? m.ms : null, seen: Date.now(), told: duel.foe?.told, u: UUID.test(m.u) ? m.u : undefined,
+    steps: m.round === duel.round && typeof m.steps === 'string' && ghostRun(m.steps, duelBlanks()) ? m.steps : null,
     values: /^\d{81}$/.test(m.values) ? m.values : null,
     notes: Array.isArray(m.notes) && m.notes.length === 81 && m.notes.every(n => typeof n === 'string' && /^[1-9]{0,9}$/.test(n)) ? m.notes : null,
     num: Number.isInteger(m.num) && m.num > 0 && m.num < 10 ? m.num : 0 };
@@ -94,15 +96,16 @@ function ghostRun(s, blanks) {
   const run = s.split('.').map(x => [at += parseInt(x.replace('-', ''), 36) * 100, n += x[0] === '-' ? -1 : 1]);
   return n === blanks ? run : null;
 }
+const unhelped = s => String(s ?? '').replace(/^_/, '');
 const recording = () => (solo() ? '' : '_') + ghostSteps(task.givens, state().log);   // '_': solved with help
-function duelGhost(givens, solution, steps, name, cid) {   // cid: sent to my account (inbox), not by link
+function duelGhost(givens, solution, steps, name, cid, u) {   // cid: sent to my account (inbox) by u, not by link
   const help = steps.startsWith('_'), run = ghostRun(steps.slice(+help), givens.filter(d => !d).length);
   if (!run) { go('menu'); return say('Ovaj izazov nije ispravan.', Infinity); }
   if (duel?.ghost?.steps !== steps) {
     duelOpen('iz' + Date.now().toString(36), givens, solution,
       Math.min(2, Math.max(0, LEVELS.indexOf(diffLevel(difficulty(givens, solution))))), { steps, help, run, ms: run.at(-1)[0], name: String(name || 'Prijatelj').slice(0, 20) });
   }
-  if (cid) duel.ghost.cid = cid;
+  if (cid) Object.assign(duel.ghost, { cid, u });
   go('duel');
 }
 // The recording as the friend, at this moment of my solve (once I am done: their whole time).
@@ -112,7 +115,7 @@ function ghostPlay() {
   const t = duel.ms ? Infinity : duel.start ? Date.now() - duel.start : -1, done = t >= g.ms;
   let filled = 0;
   for (const [at, n] of g.run) { if (at > t) break; filled = n; }
-  duel.foe = { id: 'ghost', name: g.name, round: 0, ready: true, filled, ms: done ? g.ms : null, seen: Date.now(), values: null, notes: null, num: 0, told: duel.foe?.told };
+  duel.foe = { id: 'ghost', name: g.name, round: 0, ready: true, filled, ms: done ? g.ms : null, seen: Date.now(), values: null, notes: null, num: 0, told: duel.foe?.told, u: g.u, steps: unhelped(g.steps) };
   if (done && !duel.ms && !duel.foe.told) { duel.foe.told = true; say(`*${g.name}*: riješeno za ${duelClock(g.ms)}. Dovrši i ti!`); }
 }
 
@@ -134,46 +137,54 @@ function duelLog() {
   const foeMs = duelFoe()?.ms ?? null;
   if (duel.ghost?.cid && duel.ms && !duel.ghost.sent) {   // the sender hears by itself
     duel.ghost.sent = true;
-    stash('sudokuReplies', q => ({ ...q, [duel.ghost.cid]: Math.round(duel.ms) }));
+    stash('sudokuReplies', q => ({ ...q, [duel.ghost.cid]: { ms: Math.round(duel.ms), steps: ghostSteps(duel.givens, duel.log ?? []) } }));
     inbox();
   }
   if (!duel.start || (!duel.ms && !foeMs)) return;
   try {
     const all = JSON.parse(localStorage.duelLog || '{}'), id = `${duel.duel}-${duel.round}`;
-    all[id] = { at: duel.start, level: duel.level, foe: duelFoeName(), ms: duel.ms, foeMs: foeMs ?? all[id]?.foeMs ?? null };
+    // u: their account; givens, mine, his: the sudoku and both recordings (ghostSteps), for the race
+    all[id] = { at: duel.start, level: duel.level, foe: duelFoeName(), ms: duel.ms, foeMs: foeMs ?? all[id]?.foeMs ?? null, u: duel.foe?.u ?? all[id]?.u,
+      givens: duel.givens.join(''), mine: duel.ms ? ghostSteps(duel.givens, duel.log ?? []) : null, his: duelFoe()?.steps || all[id]?.his || null };
     localStorage.duelLog = JSON.stringify(all);
   } catch {}
 }
 
-// duelLog by friend (by name: it survives their new phone), the latest first: { name, at, n, won, lost }.
-// No time of mine: they finished and I did not; none of theirs: I did, first.
+// duelLog, the latest first; with one friend: by account where both know it, else by name (it survives a new phone).
+const duelAll = () => Object.entries(stashed('duelLog', {})).map(([id, e]) => ({ id, ...e })).sort((a, b) => b.at - a.at);
+const duelGames = f => duelAll().filter(e => f.id && e.u ? e.u === f.id : e.foe.toLowerCase() === f.name.toLowerCase());
+// 1: mine, -1: theirs, 0: a tie. No time of mine: they finished and I did not; none of theirs: I did, first.
+const duelWon = e => e.ms == null ? -1 : e.foeMs == null ? 1 : Math.sign(e.foeMs - e.ms);
+const tally = list => [list.filter(e => duelWon(e) > 0).length, list.filter(e => duelWon(e) < 0).length];
+// By friend's name: { name, at, n, won, lost }.
 function duelStats() {
-  let all = [];
-  try { all = Object.values(JSON.parse(localStorage.duelLog || '{}')).sort((a, b) => b.at - a.at); } catch {}
   const by = new Map();
-  for (const e of all) {
-    const key = e.foe.toLowerCase(), f = by.get(key) || { name: e.foe, at: e.at, n: 0, won: 0, lost: 0 };
+  for (const e of duelAll()) {
+    const key = e.foe.toLowerCase(), f = by.get(key) || { name: e.foe, at: e.at, n: 0, won: 0, lost: 0 }, w = duelWon(e);
     by.set(key, f);
     f.n++;
-    if (e.ms == null || (e.foeMs != null && e.foeMs < e.ms)) f.lost++;
-    else if (e.foeMs == null || e.ms < e.foeMs) f.won++;
+    if (w < 0) f.lost++; else if (w) f.won++;
   }
   return [...by.values()];
 }
 const duels = n => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'duel' : 'duela'}`;
-function duelFriends() {
+const duelDay = (at, time) => {
+  const d = new Date(at), y = new Date(), hm = time ? ' ' + d.toLocaleTimeString('hr', { hour: 'numeric', minute: '2-digit' }) : '';
+  y.setDate(y.getDate() - 1);
+  return dayKey(d) === dayKey() ? 'danas' + hm : dayKey(d) === dayKey(y) ? 'jučer' + hm : d.toLocaleDateString('hr', { day: 'numeric', month: 'numeric' });
+};
+function duelFriends() {   // "Tvoji dueli": everyone I have played; a tap opens the games
   const list = duelStats();
-  $('dFriends').hidden = !list.length;
-  $('dList').replaceChildren(...list.map((f, i) => {
-    const li = document.createElement('li'), el = (tag, text, cls = '') => Object.assign(document.createElement(tag), { textContent: text, className: cls });
-    const who = el('span', '', 't'), av = el('span', f.name[0].toUpperCase(), 'dav');
-    av.style.background = `var(${['--hard', '--c-nit', '--c-mj', '--c-min'][i % 4]})`;
-    const day = dayKey(new Date(f.at)) === dayKey() ? 'danas' : new Date(f.at).toLocaleDateString('hr', { day: 'numeric', month: 'numeric' });
-    who.append(el('b', f.name), el('small', `Zadnji: ${day} · ${duels(f.n)}`));
-    li.append(av, who, el('b', `${f.won} : ${f.lost}`, 'n'));
-    li.ariaLabel = `${f.name}: tvojih pobjeda ${f.won}, njihovih ${f.lost}`;
+  $('dNone').hidden = !!list.length;
+  $('dList').replaceChildren(...list.map(f => {
+    const li = cel('li', {}), b = cel('button', {}), who = cel('span', { className: 't' });
+    who.append(cel('b', { textContent: f.name }), cel('small', { textContent: `Zadnji: ${duelDay(f.at)} · ${duels(f.n)}` }));
+    b.append(duelAv({ name: f.name }), who, cel('b', { textContent: `${f.won} : ${f.lost}`, className: 'n' }));
+    b.onclick = () => { $('dFriends').close(); duelGamesShow({ id: friends.find(x => x.name.toLowerCase() === f.name.toLowerCase())?.friend_id, name: f.name }); };
+    li.append(b);
     return li;
   }));
+  $('dFriends').showModal();
 }
 
 // The duel's sudoku on the board (under a veil until the start).
@@ -193,7 +204,8 @@ function duelBoard() {
 // The clock and the countdown; the race on the board.
 function duelTick() {
   ghostPlay();
-  if (!duel?.start) return duelShow();
+  if (!duel) return;
+  if (!duel.start) return duelShow();
   const left = duel.start - Date.now(), on = task === duel && left > 0;
   $('count').hidden = !on;
   if (on) {
@@ -250,7 +262,6 @@ $('dWSol').append(...dSolCells);
 function duelWatchShow(canWatch, watching, f) {
   $('dWatch').hidden = !canWatch;
   $('dWatchCard').hidden = $('dWBack').hidden = $('dWCmp').hidden = !watching;
-  for (const id of ['dEnd', 'dScore', 'dGo', 'dQuit', 'dName']) if (watching) $(id).hidden = true;
   if (!watching) return void (duelWPrev = '');
   const blanks = duelBlanks(), n = [...f.values].filter((v, i) => v !== '0' && !duel.givens[i]).length, here = Date.now() - f.seen < 8000;
   $('dWFoe').textContent = $('dWCap').textContent = duelFoeName();
@@ -286,79 +297,272 @@ function duelWatchShow(canWatch, watching, f) {
   duelWPrev = f.values;
 }
 
-// The duel's screen (invite, waiting room, result) and its row in the Sudoku menu.
+// --- The cards. A face: the level, me, the score (or "vs") and them, a line under; coloured by its level (CSS). ---
+const duelAv = p => cel('span', { className: `dav${p.neu ? ' neu' : ''}${p.on ? ' on' : ''}${p.won ? ' won' : ''}`, textContent: p.neu ? '+' : (p.name[0] || '?').toUpperCase() });
+function duelFace({ level, me, foe, mid = '', line = [], code, race }) {
+  const face = cel('span', { className: 'face' }), nm = cel('span', { className: 'nm' }), vs = cel('span', { className: 'dvs' }), foot = cel('span', { className: 'dline' });
+  const side = (p, cls) => { const s = cel('span', { className: cls }); s.append(duelAv(p), cel('span', { className: 'n', textContent: p.name }), cel('small', { textContent: p.note || '' })); return s; };
+  const strong = cel('strong', {});
+  face.dataset.l = level;
+  nm.append(stairs(level), cel('b', { textContent: LEVELS[level][1] }));
+  strong.append(...[mid].flat());
+  vs.append(side(me, 'me'), strong, side(foe, 'foe'));
+  foot.append(...line);
+  face.append(nm, vs, foot);
+  if (code) face.append(cel('span', { id: 'dKod', textContent: code }));
+  raceable(face, race);
+  return face;
+}
+// The score; a digit that differs from the score before rolls over once (duelRoll).
+const duelScore = (now, was = now) => [0, 1].flatMap(i => { const d = cel('span', { className: 'dg', textContent: now[i] }); d.was = was[i]; return i ? [cel('span', { textContent: ':' }), d] : [d]; });
+function duelRoll(root) {
+  for (const d of root.querySelectorAll('.dg')) {
+    if (d.was === +d.textContent) continue;
+    const a = cel('i', { textContent: d.was, ariaHidden: 'true' }), b = cel('i', { textContent: d.textContent }), y = reduced() ? 0 : 45, o = { duration: 400, delay: 500, easing: 'ease', fill: 'both' };
+    d.replaceChildren(a, b);
+    a.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translateY(-${y}%)` }], o).onfinish = () => a.isConnected && d.replaceChildren(b.textContent);
+    b.animate([{ opacity: 0, transform: `translateY(${y}%)` }, { opacity: 1, transform: 'none' }], o);
+  }
+}
+const duelGap = ms => ms < 10000 ? `${(ms / 1000).toFixed(2).replace('.', ',')}\u00a0s` : ms < 59500 ? `${Math.round(ms / 1000)}\u00a0s` : clock(ms);
+function duelLine(e) {
+  const w = duelWon(e), who = w > 0 ? 'Ti' : e.foe;
+  return !w ? 'Izjednačeno' : e.ms == null || e.foeMs == null ? `${who} brže` : `${who} brže za ${duelGap(Math.abs(e.ms - e.foeMs))}`;
+}
+const duelTag = text => cel('span', { className: 'dtag', textContent: text });
+
+// The screen: who (a circle; '' = someone new) and the level (the card in the middle), then one button.
+// Opened, it turns to the friend and the level of an unseen result; seen, the server hears it (fresh: new in this visit).
+let palSel, palCur = '', palAuto = true, palsSig = '', cardSig = '', fresh = [], rolled = '';
+function duelEnter() {
+  palAuto = true;
+  fresh = [];
+  palsSig = cardSig = '';
+  duelShow();
+}
+function palSeen(r) { social(`challenges?id=eq.${r.id}`, { method: 'PATCH', body: JSON.stringify({ seen: true }) }); }
+function duelNew() {
+  const me = authGet()?.id, played = friends.map(f => [f, duelGames({ id: f.friend_id, name: f.name })])
+    .sort((a, b) => (b[1][0]?.at || 0) - (a[1][0]?.at || 0) || a[0].name.localeCompare(b[0].name, 'hr'));
+  const news = inboxRows.filter(r => r.from_id === me && friends.some(f => f.friend_id === r.to_id));
+  if (palAuto && news.length) { palSel = news[0].to_id; duelLvl = news[0].level; palAuto = false; }
+  palCur = palSel === '' || friends.some(f => f.friend_id === palSel) ? palSel : played[0]?.[0].friend_id ?? '';
+  const seen = news.filter(r => r.to_id === palCur);
+  if (seen.length) {
+    fresh.push(...seen);
+    inboxRows = inboxRows.filter(r => !seen.includes(r));
+    seen.forEach(palSeen);
+    inboxShow();
+  }
+  const [f, games] = played.find(([f]) => f.friend_id === palCur) ?? [null, []], waits = f => news.filter(r => r.to_id === f.friend_id && r.to_id !== palCur).length;
+  const sig = JSON.stringify([palCur, played.map(([f]) => [f.friend_id, f.name, palOnline(f), waits(f)]), games.map(e => [e.id, e.ms, e.foeMs]), fresh.map(r => r.id), sentRows.map(r => r.id)]);
+  if (sig === palsSig) return;   // a list redrawn under the finger would eat the tap
+  palsSig = sig;
+  if (racing?.matches('.face')) stopRace();   // one in the games' sheet goes on
+  const all = tally(games);
+  $('dHead').textContent = 'Izazovi';
+  $('dSub').textContent = !f ? 'Isti sudoku, tko će brže?' : games.length ? `${f.name}, ukupno ${all.join(' : ')}` : `${f.name}: još niste igrali`;
+  $('dCards').replaceChildren(...[0, 1, 2].map(l => {
+    const b = cel('button', { className: 'lcard' }), list = games.filter(e => e.level === l), last = list[0], got = fresh.filter(r => r.to_id === palCur && r.level === l), back = got.filter(r => r.reply_ms > 0);
+    const line = !f ? ['Pošalji link ili kod'] : back.length > 1 ? [duelTag(`${back.length} ${back.length % 10 > 1 && back.length % 10 < 5 && (back.length < 11 || back.length > 14) ? 'nova' : 'novih'}`), 'Pogledaj rezultate']
+      : back.length ? [duelTag('Novo'), duelLine(last)] : got.length ? [duelTag('Novo'), 'Izazov odbijen']
+      : last ? [duelLine(last)] : [sentRows.some(r => r.to_id === palCur && r.level === l) ? 'Čeka odgovor' : 'Još niste igrali'];
+    b.append(duelFace({ level: l, me: { name: 'Ti', won: last && duelWon(last) > 0 }, foe: f ? { name: f.name, on: palOnline(f), won: last && duelWon(last) < 0 } : { name: 'Netko novi', neu: true },
+      mid: last ? duelScore(tally(list), tally(list.filter(e => !back.some(r => e.id === 'ch-' + r.id)))) : 'vs', line, race: last }));
+    b.onclick = () => l !== duelLvl ? duelCard(l) : f && duelGamesShow({ id: f.friend_id, name: f.name });
+    return b;
+  }));
+  $('dDots').replaceChildren(...[0, 1, 2].map(l => { const b = cel('button', { ariaLabel: LEVELS[l][1], onclick: () => duelCard(l) }); b.append(cel('i', {})); return b; }));
+  const left = $('dWho').scrollLeft;
+  $('dWho').hidden = !friends.length;
+  $('dWho').replaceChildren(...[...played.map(([f]) => f), null].map(f => {
+    const b = cel('button', { ariaPressed: String((f?.friend_id ?? '') === palCur) }), n = f && waits(f);
+    b.append(duelAv(f ? { name: f.name, on: palOnline(f) } : { neu: true }), cel('span', { className: 'n', textContent: f?.name ?? 'Novi' }));
+    if (n) b.append(cel('span', { className: 'bdg', textContent: n, ariaLabel: `Novih rezultata: ${n}` }));
+    b.onclick = () => {
+      palSel = f?.friend_id ?? '';
+      palAuto = false;
+      if (n) duelLvl = news.find(r => r.to_id === palSel).level;
+      duelNew();
+    };
+    return b;
+  }));
+  $('dWho').scrollLeft = left;
+  duelCard(duelLvl, true);
+  const roll = palCur + fresh.map(r => r.id);
+  if (fresh.length && roll !== rolled) duelRoll($('dCards'));
+  rolled = roll;
+}
+function duelCard(i, still) {
+  const s = $('dCards');
+  if (still || !cardsScroll(s)) setDuelCard(i, still);
+  if (cardsScroll(s)) s.scrollTo({ left: i * cardStep(s), behavior: still || reduced() ? 'instant' : 'smooth' });
+  cardDepth(s);
+}
+function setDuelCard(i, still) {
+  duelLvl = i;
+  for (const id of ['dCards', 'dDots']) [...$(id).children].forEach((b, k) => b.ariaCurrent = String(k === i));
+  const f = friends.find(f => f.friend_id === palCur), on = f && palOnline(f);
+  $('dGo').disabled = false;
+  $('dLater').hidden = !on;
+  fadeText($('dGo').firstChild, !f ? 'Pošalji poziv' : fresh.some(r => r.to_id === palCur && r.level === i && r.reply_ms > 0) ? 'Revanš' : on ? 'Igraj uživo' : 'Pošalji izazov', still);
+}
+$('dCards').onscroll = () => {
+  const s = $('dCards');
+  if (!s.children.length || !cardsScroll(s)) return;
+  cardDepth(s);
+  const i = Math.max(0, Math.min(2, Math.round(s.scrollLeft / cardStep(s))));
+  if (i !== duelLvl) setDuelCard(i);
+};
+$('dCards').onpointerdown = () => { palAuto = false; };
+addEventListener('resize', () => view === 'duel' && duelPhase === 'new' && duelCard(duelLvl, true));
+addEventListener('keydown', e => {
+  if (view !== 'duel' || duelPhase !== 'new' || !/^Arrow(Left|Right)$/.test(e.key) || document.querySelector('dialog[open]')) return;
+  e.preventDefault();
+  palAuto = false;
+  duelCard(Math.max(0, Math.min(2, duelLvl + (e.key === 'ArrowRight' ? 1 : -1))), true);
+});
+
+// The games with one friend, one row per sudoku: which one, when, both times; a race where both recordings are here.
+function duelGamesShow(f) {
+  const games = duelGames(f).slice(0, 60), row = (l, givens, at, times, right, isNew, race) => {
+    const li = cel('li', {}), can = duelRuns(race), b = cel(can ? 'button' : 'div', { className: 'dgm' }), th = cel('span', { className: 'th' }), t = cel('span', { className: 't' }), r = cel('span', { className: 'r' });
+    th.dataset.l = l;
+    th.append(/^\d{81}$/.test(givens) ? miniGrid({ givens }) : stairs(l));   // before 27. 12. 2026. the sudoku was not kept
+    t.append(cel('b', { textContent: `${LEVELS[l]?.[1] ?? ''} · ${duelDay(at, true)}` }), cel('small', { textContent: times }));
+    if (isNew) r.append(duelTag('Novo'));
+    r.append(cel('span', { textContent: right }));
+    b.append(th, t, r);
+    raceable(b, race);
+    li.append(b);
+    return li;
+  };
+  const sent = f.id ? sentRows.filter(r => r.to_id === f.id) : [], time = ms => ms == null ? '…' : clock(ms), isNew = e => fresh.some(r => 'ch-' + r.id === e.id);
+  $('dGamesT').replaceChildren(f.name, ' ', cel('small', { textContent: games.length ? `ukupno ${tally(duelGames(f)).join(' : ')}` : '' }));
+  $('dGamesL').replaceChildren(...sent.map(r => row(r.level, r.givens, r.created_at, `Ti ${clock(r.ms)} · ${f.name} …`, 'Čeka odgovor')),
+    ...games.sort((a, b) => isNew(b) - isNew(a)).map(e => row(e.level, e.givens, e.at, `Ti ${time(e.ms)} · ${f.name} ${time(e.foeMs)}`, duelLine(e), isNew(e), e)));
+  if (!$('dGamesL').children.length) $('dGamesL').append(cel('li', { textContent: 'Još niste igrali.' }));
+  $('dGamesHint').hidden = !$('dGamesL').querySelector('.can');
+  $('dGames').showModal();
+}
+
+// --- The race: both recordings again, a whole game in 10 s, the two heads side by side; then why it was lost
+// (the slower one's longest stop), then the result. On hover, or a tap where nothing else opens. ---
+const RACE_S = 10;
+let racing = null, raceRaf = 0, raceWait = 0;
+function duelRuns(e) {   // → [mine, theirs], each [[ms, cells filled by then]], or null
+  if (!e?.mine || !e.his || !/^\d{81}$/.test(e.givens)) return null;
+  const n = [...e.givens].filter(d => d === '0').length, a = ghostRun(String(e.mine), n), b = ghostRun(String(e.his), n);
+  return a && b && [a, b];
+}
+function raceable(el, e) { if (duelRuns(e)) { el.classList.add('can'); el.game = e; } }
+function raceOff(host) {
+  if (!host.classList.contains('racing')) return;
+  host.classList.remove('racing');
+  host.querySelector('.drace').remove();
+  for (const el of host.querySelector('.dvs, .t').children) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, easing: 'ease' });
+}
+function stopRace() {
+  clearTimeout(raceWait);
+  cancelAnimationFrame(raceRaf);
+  if (!racing) return;
+  raceOff(racing);
+  racing.querySelector('.dline, .r').replaceChildren(...racing.rest);
+  racing = null;
+}
+function raceRun(host) {
+  stopRace();
+  racing = host;
+  const e = host.game, runs = duelRuns(e), names = ['Ti', e.foe], won = duelWon(e), lost = won > 0 ? 1 : won < 0 ? 0 : -1, blanks = runs[0].at(-1)[1];
+  const stop = runs.map(run => run.reduce((m, [at], i) => { const s = at - (run[i - 1]?.[0] ?? 0); return s > m.s ? { s, n: run[i - 1]?.[1] ?? 0, at } : m; }, { s: 0, n: 0, at: 0 }));   // s long, with n cells filled, until at
+  const why = lost < 0 ? 'Izjednačeno' : stop[lost].s > stop[1 - lost].s ? `${names[lost]}: stanka ${clock(stop[lost].s)} na ${stop[lost].n + 1}. polju` : `${names[lost]}: sporije cijelim putem`;
+  const box = cel('span', { className: 'drace' }), out = host.querySelector('.dline, .r'), end = Math.max(runs[0].at(-1)[0], runs[1].at(-1)[0]), W = end * .055;
+  box.append(...names.map((name, i) => { const lane = cel('span', { className: 'dlane' }), at = cel('i', {}); at.hidden = i !== lost || !why.includes('stanka'); lane.append(at, duelAv({ name })); return lane; }));
+  host.rest = [...out.childNodes];
+  host.classList.add('racing');
+  host.querySelector('.dvs, .t').append(box);
+  box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, easing: 'ease' });
+  const lanes = [...box.children], heads = lanes.map(l => l.lastChild), wide = heads[0].offsetWidth, room = lanes[0].clientWidth - wide;
+  // Every cell pushes its head on gradually (over 2 W), so it glides and really stands still only in a long stop.
+  const soft = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
+  if (lost >= 0) lanes[lost].firstChild.style.left = `${wide / 2 + room * stop[lost].n / blanks}px`;
+  let ahead = -1;
+  const show = t => {
+    const done = t >= end + W, pos = runs.map(run => run.reduce((s, [at, n], i) => s + (n - (run[i - 1]?.[1] ?? 0)) * soft((t - at + W) / (2 * W)), 0));
+    if (done) ahead = lost < 0 ? -1 : 1 - lost; else if (Math.abs(pos[0] - pos[1]) > .8) ahead = pos[0] > pos[1] ? 0 : 1;
+    heads.forEach((h, i) => { h.style.transform = `translateX(${room * Math.max(0, pos[i]) / blanks}px)`; h.classList.toggle('lead', i === ahead); });
+    if (lost >= 0 && t >= stop[lost].at - stop[lost].s / 2) lanes[lost].firstChild.classList.add('on');
+    out.textContent = done ? why : clock(Math.max(0, Math.min(end, t)));
+    if (done) raceWait = setTimeout(() => {   // the reason is read, then the result; it stays until the pointer leaves
+      raceOff(host);
+      host.matches('.face') ? out.textContent = duelLine(e) : out.replaceChildren(...host.rest);
+      out.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, easing: 'ease' });
+    }, 2000);
+    return done;
+  };
+  if (reduced()) return show(end + W);
+  const t0 = performance.now(), step = now => { if (!show(-W + (now - t0) / (RACE_S * 1000) * (end + 2 * W))) raceRaf = requestAnimationFrame(step); };
+  raceRaf = requestAnimationFrame(step);
+}
+document.addEventListener('pointerover', e => {
+  if (view !== 'duel' || e.pointerType !== 'mouse') return;
+  const h = e.target.closest('.dgm.can, #dCards [aria-current="true"] > .can, #dCard > .can');
+  if (h && h === racing) return;
+  stopRace();
+  if (h) raceWait = setTimeout(() => raceRun(h), 250);   // passing over is not asking
+});
+document.addEventListener('click', e => {
+  const h = view === 'duel' && e.target.closest('.dgm.can, #dCard > .can');
+  if (h && !h.classList.contains('racing')) raceRun(h);   // over: once more
+});
+
+// The duel's screen: new (whom, which level), the waiting room, the result, watching; and its button in the Sudoku menu.
 function duelShow() {
   duelRace();
   $('duelBtn').querySelector('b').textContent = duel ? 'Nastavi duel' : 'Izazovi';
   if (view !== 'duel') return;
-  const phase = !duel ? 'new' : !duel.start ? 'lobby' : duel.ms ? 'end' : 'play';
+  const f = duel && duelFoe(), ghost = duel?.ghost, on = f && !f.ms;   // on: they still play
+  const phase = !duel ? 'new' : !duel.start ? 'lobby' : !duel.ms ? 'play' : duelWatching && on ? 'watch' : 'end';
   if (phase === 'play') return duelBoard();
-  $('dNew').hidden = phase !== 'new';
-  $('dLobby').hidden = phase !== 'lobby';
-  $('dEnd').hidden = phase !== 'end';
-  $('dName').hidden = phase === 'end';
-  const ghost = duel?.ghost;
-  $('dAlt').hidden = phase !== 'lobby' || !!ghost;
-  $('dQuit').textContent = ghost ? 'Izađi iz izazova' : 'Izađi iz duela';
-  $('dLobby').querySelector('.dkod').hidden = !!ghost;
-  $('dLobby').querySelector('p').textContent = ghost ? `${ghost.name} te izaziva. Dok rješavaš, vidiš njihov napredak, bez brojeva.${ghost.help ? ' Imaš istu pomoć: Savjet i što je točno.' : ''}` : 'Kreće kad ste oboje spremni.';
-  $('dQuit').hidden = phase === 'new';
-  $('dScore').hidden = phase !== 'end';
-  $('dFriends').hidden = true;
-  $('dGo').hidden = false;
-  const f0 = duel && duelFoe(), watching = phase === 'end' && duelWatching && !!f0 && !f0.ms;
-  duelWatchShow(phase === 'end' && !watching && !!f0 && !f0.ms && !!f0.values, watching, f0);
-  $('dOr').hidden = phase !== 'new';
-  $('dHave').hidden = phase !== 'new' || duelJoining;
-  $('dJoin').hidden = phase !== 'new' || !duelJoining;
-  if (phase === 'new' && friends.length) $('dFriends').hidden = true;   // palsShow has them
-  if (watching) return;
-  if (phase === 'new') duelFriends();
-  palsShow();
-  $('dNew').querySelector('p').textContent = friends.length ? 'Uživo: istovremeno. Izazov: svatko kad stigne. Oboje bez pomoći.' : 'Isti sudoku, oboje krećete istovremeno. Bez Savjeta.';
-  [...$('dLv').children].forEach((b, i) => b.ariaPressed = String(i === duelLvl));
-  $('dGo').textContent = phase === 'new' ? friends.length ? 'Netko novi: pošalji poziv' : 'Pošalji poziv' : phase === 'end' ? ghost ? 'Javi rezultat' : 'Revanš' : ghost ? 'Kreni' : duel.ready ? 'Čekamo prijatelja…' : 'Spreman';
-  $('dGo').disabled = phase === 'lobby' && duel.ready;
-  if (phase === 'end' && ghost?.cid) $('dGo').hidden = true;   // already sent (duelLog)
-  if (phase === 'new') return;
-  const name = duelName() || 'Ti', foe = duelFoeName(), f = duelFoe();
+  if (phase !== duelPhase) palsSig = cardSig = '';
+  duelPhase = phase;
+  for (const el of $('duel').querySelectorAll('[data-in]')) el.hidden = !el.dataset.in.split(' ').includes(phase);
+  $('dInbox').hidden = phase !== 'new' || !$('dInbox').children.length;
+  $('dNoName').hidden ||= !!duelName();
+  duelWatchShow(phase === 'end' && on && !!f.values, phase === 'watch', f);
+  if (phase === 'watch') return;
+  if (phase === 'new') { $('dWho').hidden = !friends.length; duelNew(); return setDuelCard(duelLvl, true); }
+  const name = duelName() || 'Ti', foe = duelFoeName();
+  let card, head, sub, go;
   if (phase === 'lobby') {
     const here = duel.foe && Date.now() - duel.foe.seen < 8000;
-    $('dTitle').textContent = `${ghost ? 'Izazov' : 'Duel'} · ${LEVELS[duel.level][1]}`;
-    $('dKod').textContent = duel.duel;
-    $('dMe').textContent = name;
-    $('dFoe').textContent = foe;
-    for (const [el, who, ready, there, away] of [[$('dMeS'), name, duel.ready, true, ''], [$('dFoeS'), foe, f?.ready, here, duel.foe ? 'Nema veze' : 'Čekamo…']]) {
-      el.textContent = !there ? away : ready ? 'Spreman ✓' : 'Ovdje je';
-      el.classList.toggle('ok', !!(there && ready));
-      if (ghost && el === $('dFoeS')) el.textContent = `Riješeno za ${duelClock(ghost.ms)}`;
-      el.parentElement.querySelector('.dav').textContent = who[0].toUpperCase();
-    }
-    return;
+    if (ghost) $('dCopy').hidden = $('dAlt').hidden = true;
+    head = ghost ? 'Izazov' : 'Čekaonica';
+    sub = ghost ? `${ghost.name} te izaziva. Dok rješavaš, vidiš njihov napredak, bez brojeva.${ghost.help ? ' Imaš istu pomoć: Savjet i što je točno.' : ''}` : 'Kreće kad ste oboje spremni';
+    go = ghost ? 'Kreni' : duel.ready ? 'Čekamo prijatelja…' : 'Spreman';
+    card = { level: duel.level, me: { name, note: ghost ? '' : duel.ready ? 'Spreman ✓' : 'Stisni Spreman' }, code: ghost ? null : duel.duel,
+      foe: { name: foe, on: !ghost && here, note: ghost ? `Riješeno za ${duelClock(ghost.ms)}` : here ? f?.ready ? 'Spreman ✓' : 'Ovdje je' : duel.foe ? 'Nema veze' : 'Čekamo…' } };
+  } else {
+    const games = duelGames({ id: duel.foe?.u, name: foe }), id = `${duel.duel}-${duel.round}`, e = games.find(e => e.id === id) ?? { ms: duel.ms, foeMs: f?.ms ?? null, foe }, w = duelWon(e);
+    const list = games.filter(e => e.level === duel.level), pal = ghost?.cid && friends.some(f => f.friend_id === ghost.u);
+    $('dAnalysis').hidden = !duel.log?.length;
+    $('dGo').hidden = !!ghost?.cid && !pal;   // by account it is sent already (duelLog)
+    head = on || !f ? 'Prvi na cilju!' : !w ? 'Izjednačeno' : w > 0 ? 'Pobjeda!' : `${foe}: brže`;
+    sub = on || !f ? `${foe} još rješava: ${f?.filled ?? 0} od ${duelBlanks()}` : `${foe}, ukupno ${tally(games).join(' : ')}`;
+    go = ghost && !pal ? 'Javi rezultat' : 'Revanš';
+    card = { level: duel.level, me: { name, note: duelClock(duel.ms), won: w > 0 }, foe: { name: foe, note: f?.ms ? duelClock(f.ms) : '…', won: w < 0 },
+      score: [tally(list), tally(list.filter(e => e.id !== id))], line: f?.ms ? [duelLine(e)] : [], race: e };
   }
-  const his = f?.ms, won = !his || duel.ms < his, tie = his === duel.ms;
-  $('dResult').textContent = !his ? 'Prvi na cilju!' : tie ? 'Izjednačeno' : won ? 'Pobjeda!' : `${foe}: brže`;
-  $('dResultSub').textContent = !his ? `${foe} još rješava: ${f?.filled ?? 0} od ${duelBlanks()}.`
-    : `Razlika ${(Math.abs(his - duel.ms) / 1000).toFixed(2).replace('.', ',')} s.`;
-  $('dAnalysis').hidden = !duel.log?.length;
-  const [a, b] = $('dTimes').children;
-  a.className = won && !tie ? 'win' : '';
-  b.className = !won && !tie ? 'win' : '';
-  a.firstElementChild.textContent = name;
-  a.lastElementChild.textContent = duelClock(duel.ms);
-  b.firstElementChild.textContent = foe;
-  b.lastElementChild.textContent = his ? duelClock(his) : '…';
-  const s = duelStats().find(x => x.name.toLowerCase() === foe.toLowerCase());
-  $('dScore').hidden = !s;
-  if (!s) return;
-  $('dTotal').textContent = `Ukupno, ${duels(s.n)}`;
-  const [mine, , theirs] = $('dScoreRow').children;
-  mine.firstElementChild.textContent = s.won;
-  mine.firstElementChild.className = s.won > s.lost ? 'ahead' : '';
-  mine.lastElementChild.textContent = name;
-  theirs.firstElementChild.textContent = s.lost;
-  theirs.firstElementChild.className = s.lost > s.won ? 'ahead' : '';
-  theirs.lastElementChild.textContent = foe;
+  $('dHead').textContent = head;
+  $('dSub').textContent = sub;
+  $('dGo').firstChild.textContent = go;
+  $('dGo').disabled = phase === 'lobby' && duel.ready;
+  const sig = JSON.stringify(card);
+  if (sig === cardSig) return;   // called 5 times a second: a race under way stays
+  cardSig = sig;
+  stopRace();
+  $('dCard').replaceChildren(duelFace({ ...card, mid: card.score ? duelScore(...card.score) : '' }));
+  if (card.score && rolled !== duel.duel + duel.round) { rolled = duel.duel + duel.round; duelRoll($('dCard')); }
 }
 
 const duelLink = () => `${shareLink(duel.givens)}&vs=${duel.duel}`;
@@ -388,28 +592,29 @@ function duelJoin(givens, solution, code) {
 }
 function duelQuit() {
   const was = task === duel;
-  duelJoining = duelWatching = duelCompare = false;
+  duelWatching = duelCompare = false;
   duel = null;
   duelSock?.close();
   duelSock = null;
   duelSave();
   if (was) { clearBoard(); loadSaved(); }
   go('menu');
+  duelShow();
 }
 
 $('duelBtn').onclick = () => { inbox(); duel?.start && !duel.ms ? duelBoard() : go('duel'); };
 $('duelBack').onclick = () => go('menu');
-[...$('dLv').children].forEach((b, i) => b.onclick = () => { duelLvl = i; duelShow(); });
-$('dName').value = duelName();
 $('dName').oninput = () => { try { localStorage.duelName = $('dName').value.trim(); } catch {} duelShow(); };
 $('dName').onchange = duelSend;
 $('dGo').onclick = async () => {
-  const btn = $('dGo');
+  const btn = $('dGo'), pal = duel ? duel.ghost?.cid && duel.ms && friends.find(f => f.friend_id === duel.ghost.u) : friends.find(f => f.friend_id === palCur);
+  if (pal && duel) { duelLvl = duel.level; duelQuit(); return palChallenge(pal, btn); }
+  if (pal) return palOnline(pal) ? palLive(pal, btn) : palChallenge(pal, btn);
   if (duel?.ghost && duel.ms) return duelShare(location.origin + location.pathname,
     `Sudoku izazov: riješio sam za ${duelClock(duel.ms)}, a ${duel.ghost.name} za ${duelClock(duel.ghost.ms)}.`);
   if (duel && !duel.start) { duel.ready = true; duelSend(); return duelStep(); }
   btn.disabled = true;
-  btn.textContent = 'Pripremam…';
+  btn.firstChild.textContent = 'Pripremam…';
   await new Promise(r => setTimeout(r, 30));   // let that show before the work (newRandom's way)
   const lvl = duel ? duel.level : duelLvl, code = duel ? null : duelCode(lvl), p = makeDaily('d' + (code || Math.random()), lvl);
   btn.disabled = false;
@@ -425,7 +630,13 @@ $('dGo').onclick = async () => {
   duelShow();
   duelInvite();
 };
-$('dHave').onclick = () => { duelJoining = true; duelShow(); $('dCode').focus(); };
+$('dHave').onclick = () => { $('dJoin').showModal(); $('dCode').focus(); };
+$('dMore').onclick = $('dNoName').onclick = () => { $('dName').value = duelName(); $('dNameS').showModal(); $('dName').focus(); };
+$('dAll').onclick = duelFriends;
+$('dLater').onclick = () => palChallenge(friends.find(f => f.friend_id === palCur), $('dLater'));
+$('dGames').onclose = stopRace;
+for (const id of ['dGames', 'dFriends', 'dJoin', 'dNameS']) $(id).addEventListener('click', e => e.target === $(id) && $(id).close());
+$('dCode').onkeydown = e => { if (e.key === 'Enter') $('dJoinGo').click(); };   // no value back: false would swallow the key
 $('dCode').oninput = () => {
   const el = $('dCode'), c = el.value = el.value.toUpperCase().replace(/[^A-Z0-9]/g, ''), ok = DUEL_CODE.test(c), say = $('dSay');
   say.textContent = c.length < 6 ? '' : ok ? `${LEVELS['LST'.indexOf(c[0])][1]} sudoku` : 'Taj kod ne postoji';
@@ -443,28 +654,28 @@ $('dJoinGo').onclick = async () => {
   await new Promise(r => setTimeout(r, 30));
   const p = duelSeed(code);
   btn.textContent = 'Pridruži se';
-  duelJoining = false;
+  $('dJoin').close();
   duelOpen(code, p.givens, p.solution, 'LST'.indexOf(code[0]));
   $('dCode').value = $('dSay').textContent = '';
   duelShow();
 };
 $('dCopy').onclick = async () => {
-  const b = $('dCopy'), l = b.firstElementChild;
+  const b = $('dCopy'), l = b.lastElementChild;
   try { await navigator.clipboard.writeText(duel.duel); } catch { return say(duel.duel, Infinity); }
   b.classList.add('done');
   l.textContent = 'Kopirano ✓';
-  setTimeout(() => { l.textContent = 'Kopiraj'; b.classList.remove('done'); }, 1400);
+  setTimeout(() => { l.textContent = 'Kopiraj kod'; b.classList.remove('done'); }, 1400);
 };
 $('dAlt').onclick = duelInvite;
 $('dWatch').onclick = () => { duelWatching = true; duelShow(); };
 $('dWBack').onclick = () => { duelWatching = duelCompare = false; duelShow(); };
 $('dWCmp').onclick = () => { duelCompare = !duelCompare; duelShow(); };
-$('dQuit').onclick = duelQuit;
+$('dQuit').onclick = () => { duelQuit(); go('duel'); };
 // --- Izazovi po računu (notes/izazovi.sql): whoever opens my challenge link signed in, or plays a live duel
 // with me, becomes a friend (both ways); friends get the next ones straight to their account and see them on Igre, and the result comes back.
 // Signed out, offline or without the tables: links, as before. ---
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-let friends = [], inboxRows = [];
+let friends = [], inboxRows = [], sentRows = [];   // sentRows: mine, not answered yet
 const stashed = (k, none) => { try { return JSON.parse(localStorage[k]) || none; } catch { return none; } };
 function stash(k, change) { try { localStorage[k] = JSON.stringify(change(stashed(k, {}))); } catch {} }   // waits for a network and a sign-in
 async function social(path, o = {}) {
@@ -482,7 +693,7 @@ function befriendLater(id, name) {
 // What waits goes out, then friends and what is new for me comes in.
 async function inbox() {
   const me = authGet()?.id;
-  if (!me) { friends = []; inboxRows = []; palSock?.close(); palSock = null; return inboxShow(); }
+  if (!me) { friends = []; inboxRows = []; sentRows = []; palSock?.close(); palSock = null; return inboxShow(); }
   for (const [key, body] of Object.entries(stashed('sudokuSends', {}))) {
     const r = await social('challenges', { method: 'POST', body: JSON.stringify(body) });
     if (r?.ok || r?.status === 400 || r?.status === 403) stash('sudokuSends', q => (delete q[key], q));   // 403: no longer a friend
@@ -491,22 +702,28 @@ async function inbox() {
     const r = await social('rpc/befriend', { method: 'POST', body: JSON.stringify({ other: id, my_name: duelName() || 'Prijatelj', other_name: name }) });
     if (r?.ok) stash('sudokuBefriend', q => (delete q[id], q));
   }
-  for (const [id, ms] of Object.entries(stashed('sudokuReplies', {}))) {
-    const r = UUID.test(id) && await social(`challenges?id=eq.${id}&to_id=eq.${me}`, { method: 'PATCH', body: JSON.stringify({ reply_ms: ms }) });
+  for (const [id, v] of Object.entries(stashed('sudokuReplies', {}))) {   // -1: declined, else { ms, steps } (before: the ms alone)
+    const send = body => UUID.test(id) && social(`challenges?id=eq.${id}&to_id=eq.${me}`, { method: 'PATCH', body: JSON.stringify(body) }), ms = v.ms ?? v;
+    let r = await send(v.steps ? { reply_ms: ms, reply_steps: v.steps } : { reply_ms: ms });
+    if (r?.status === 400 && v.steps) r = await send({ reply_ms: ms });   // a server without notes/izazovi-utrka.sql: the time alone
     if (r?.ok) stash('sudokuReplies', q => (delete q[id], q));
   }
   const [f, c] = await Promise.all([social(`friends?select=friend_id,name&user_id=eq.${me}&order=name`),
-    social(`challenges?select=*&or=(and(to_id.eq.${me},reply_ms.is.null),and(from_id.eq.${me},reply_ms.not.is.null,seen.is.false))&order=created_at.desc&limit=20`)]);
+    social(`challenges?select=*&or=(and(to_id.eq.${me},reply_ms.is.null),and(from_id.eq.${me},seen.is.false))&order=created_at.desc&limit=60`)]);
   if (f?.ok) friends = await f.json();
   palConnect();
   if (view === 'duel') duelShow();
   if (!c?.ok) return;
-  const waiting = stashed('sudokuReplies', {});
-  inboxRows = (await c.json()).filter(r => !waiting[r.id]);
+  const waiting = stashed('sudokuReplies', {}), rows = (await c.json()).filter(r => !waiting[r.id]);
+  sentRows = rows.filter(r => r.from_id === me && r.reply_ms == null);
+  inboxRows = rows.filter(r => !sentRows.includes(r) && !fresh.some(o => o.id === r.id));
+  for (const r of rows) if (fresh.some(o => o.id === r.id)) palSeen(r);   // shown already, the server did not hear
   // A reply to mine counts in the record like any duel (once: keyed by the challenge).
   for (const r of inboxRows) if (r.from_id === me && r.reply_ms > 0) stash('duelLog', all => ({ ...all,
-    ['ch-' + r.id]: { at: Date.parse(r.created_at), level: r.level, foe: r.to_name, ms: r.ms, foeMs: r.reply_ms } }));
+    ['ch-' + r.id]: { at: Date.parse(r.created_at), level: r.level, foe: r.to_name, ms: r.ms, foeMs: r.reply_ms,
+      u: r.to_id, givens: r.givens, mine: unhelped(r.steps), his: unhelped(r.reply_steps) || null } }));
   inboxShow();
+  if (view === 'duel') duelShow();
 }
 const cel = (tag, props) => Object.assign(document.createElement(tag), props);
 function cardRow(name, title, sub, ...buttons) {
@@ -518,13 +735,13 @@ function cardRow(name, title, sub, ...buttons) {
 function inboxShow() {
   const me = authGet()?.id;
   invites = invites.filter(i => Date.now() - i.at < INVITE_MS);
-  $('inbox').hidden = !inboxRows.length && !invites.length;
-  $('inbox').replaceChildren(...invites.map(i => {
+  const incoming = inboxRows.filter(r => r.from_id !== me), li = (l, el) => { el.dataset.l = l; return el; };
+  const list = rows => [...invites.map(i => {
     const go = cel('button', { textContent: 'Igraj', className: 'go' }), x = cel('button', { textContent: '✕', className: 'x', ariaLabel: 'Odbij' });
     go.onclick = () => palJoin(i);
     x.onclick = () => { invites = invites.filter(o => o !== i); inboxShow(); };
-    return cardRow(i.name, `${i.name} te zove uživo`, LEVELS['LST'.indexOf(i.code[0])][1], go, x);
-  }), ...inboxRows.map(r => {
+    return li('LST'.indexOf(i.code[0]), cardRow(i.name, `${i.name} te zove uživo`, LEVELS['LST'.indexOf(i.code[0])][1], go, x));
+  }), ...rows.map(r => {
     const mine = r.from_id === me, name = String(mine ? r.to_name : r.from_name);
     const x = cel('button', { textContent: '✕', className: 'x', ariaLabel: mine ? 'Makni' : 'Odbij' });
     x.onclick = async () => {
@@ -540,10 +757,14 @@ function inboxShow() {
     go.onclick = () => {
       const g = /^\d{81}$/.test(r.givens) && [...r.givens].map(Number), sols = g ? solve(g) : [];
       if (sols.length !== 1) return say('Ovaj izazov nije ispravan.');
-      duelGhost(g, sols[0], String(r.steps), name, r.id);
+      duelGhost(g, sols[0], String(r.steps), name, r.id, r.from_id);
     };
-    return cardRow(name, `${name} te izaziva`, `${LEVELS[r.level]?.[1] || ''} · vrijeme za pobijediti ${clock(r.ms)}`, go, x);
-  }));
+    return li(r.level, cardRow(name, `${name} te izaziva`, `${LEVELS[r.level]?.[1] || ''} · vrijeme za pobijediti ${clock(r.ms)}`, go, x));
+  })];
+  $('inbox').hidden = !inboxRows.length && !invites.length;
+  $('inbox').replaceChildren(...list(inboxRows));
+  $('dInbox').replaceChildren(...list(incoming));   // the duel screen: only what I can play
+  $('dInbox').hidden = duelPhase !== 'new' || !$('dInbox').children.length;
 }
 // The solved card's "Izazovi prijatelja": this sudoku with my solve's recording, to a friend's account or as a link.
 function challengeLink() {
@@ -579,7 +800,7 @@ function friendsShow() {
 // --- Online and live invitations: every signed-in app listens on its own public channel "u-<account>"; only who
 // knows the account (a friend) can ask there. A ping is answered while the app is on screen. ---
 const INVITE_MS = 180000, ONLINE_MS = 12000;
-let palSock = null, pals = {}, invites = [], palsSig = '', beat = 0;   // pals: friend id → when it last answered
+let palSock = null, pals = {}, invites = [], beat = 0;   // pals: friend id → when it last answered
 const palTopic = id => 'realtime:u-' + id;
 function palSend(topic, event, payload) {
   if (palSock?.readyState === 1) palSock.send(JSON.stringify({ topic, event, payload, ref: String(++duelRef) }));
@@ -601,7 +822,7 @@ function palConnect() {
 function palHear(topic, m) {
   const me = authGet()?.id, f = friends.find(x => x.friend_id === m?.from);   // from outside: friends only
   if (!me || !f) return;
-  if (m.t === 'pong' && topic === palTopic(f.friend_id)) { pals[f.friend_id] = Date.now(); palsShow(); }
+  if (m.t === 'pong' && topic === palTopic(f.friend_id)) { pals[f.friend_id] = Date.now(); if (view === 'duel') duelShow(); }
   if (topic !== palTopic(me)) return;
   if (m.t === 'ping' && !document.hidden) palSay(me, { t: 'pong' });
   if (m.t === 'invite' && DUEL_CODE.test(m.code)) {
@@ -618,14 +839,16 @@ function palPing() {
 }
 setInterval(() => {
   palPing();
-  palsShow();
+  if (view === 'duel' && !duel) duelShow();   // someone may have left
   if (++beat % 5 === 0) palSend('phoenix', 'heartbeat', {});
   if (invites.some(i => Date.now() - i.at >= INVITE_MS)) inboxShow();
 }, 5000);
 async function palLevel(btn) {   // → the level picked, after the button had time to show it is working
+  const t = btn.querySelector('b') || btn, label = t.textContent;
   btn.disabled = true;
-  btn.textContent = 'Pripremam…';
+  t.textContent = 'Pripremam…';
   await new Promise(r => setTimeout(r, 30));
+  setTimeout(() => { btn.disabled = false; if (t.textContent === 'Pripremam…') t.textContent = label; });   // after the work
   return duelLvl;
 }
 function palJoin(inv) {
@@ -641,48 +864,12 @@ async function palLive(f, btn) {
   duelShow();
   palSay(f.friend_id, { t: 'invite', code });
 }
-function palChallenge(f) {   // the level is asked here: the picker on top of the screen is for Uživo and invitations
-  $('lvTitle').textContent = `Izazov za: ${f.name}`;
-  const keys = [...$('lvKeys').children];
-  keys.forEach((btn, lvl) => btn.onclick = async () => {
-    const t = btn.querySelector('b'), label = t.textContent;
-    keys.forEach(k => k.disabled = true);
-    t.textContent = 'Pripremam…';
-    await new Promise(r => setTimeout(r, 30));
-    const p = $('lvPick').open && makeDaily('r' + Math.random(), lvl);   // closed meanwhile: called off
-    keys.forEach(k => k.disabled = false);
-    t.textContent = label;
-    if (!p) return;
-    $('lvPick').close();
-    startGame(p, lvl, { challenge: { to_id: f.friend_id, to_name: f.name } });
-    say(`Riješi sada. Kad završiš, šalje se samo: *${f.name}*.`, 6000);
-  });
-  $('lvPick').showModal();
+async function palChallenge(f, btn) {
+  const lvl = await palLevel(btn);
+  startGame(makeDaily('r' + Math.random(), lvl), lvl, { challenge: { to_id: f.friend_id, to_name: f.name } });
+  say(`Riješi sada. Kad završiš, šalje se samo: *${f.name}*.`, 6000);
 }
-// The duel screen's friends: who is online first, to play now; anyone to challenge.
-function palsShow() {
-  const show = view === 'duel' && !duel && !duelJoining && friends.length > 0;
-  $('dPals').hidden = !show;
-  if (!show) { palsSig = ''; return; }
-  const stats = duelStats(), groups = [['Sada online', friends.filter(palOnline)], ['Ostali', friends.filter(f => !palOnline(f))]];
-  const sig = JSON.stringify([groups, stats]);
-  if (sig === palsSig) return;   // a list redrawn under the finger would eat the tap
-  palsSig = sig;
-  $('dPals').replaceChildren(...groups.filter(g => g[1].length).flatMap(([title, list]) => {
-    const ul = cel('ul', { className: 'pals' });
-    ul.append(...list.map(f => {
-      const s = stats.find(x => x.name.toLowerCase() === f.name.toLowerCase()), on = palOnline(f);
-      const ch = cel('button', { textContent: 'Izazovi', className: on ? '' : 'go' }), live = cel('button', { textContent: 'Uživo', className: 'go live' });
-      ch.onclick = () => palChallenge(f);
-      live.onclick = () => palLive(f, live);
-      const li = cardRow(f.name, f.name, s ? `ti ${s.won} : ${s.lost}` : 'Još bez rezultata', ...on ? [live, ch] : [ch]);
-      li.classList.toggle('on', on);
-      return li;
-    }));
-    return [cel('h3', { textContent: title }), ul];
-  }));
-}
-// A game started by "Izazovi" is solved: it goes to that friend by itself (kept until the server has it).
+// A game started by "Pošalji izazov" is solved: it goes to that friend by itself (kept until the server has it).
 async function challengeSend() {
   const { to_id, to_name } = task.challenge, key = to_id + task.givens.join('');
   stash('sudokuSends', q => ({ ...q, [key]: { to_id, to_name, from_name: duelName() || 'Prijatelj', givens: task.givens.join(''), steps: recording(), level: task.level, ms: Math.round(state().elapsed) } }));
@@ -710,7 +897,6 @@ $('giveUp').onclick = () => {
   duelQuit();
   if (cid) inbox();
 };
-$('lvPick').onclick = e => e.target === $('lvPick') && $('lvPick').close();
 $('solvedChallenge').onclick = friendsShow;
 $('frLink').onclick = challengeLink;   // straight from the tap: navigator.share needs it
 $('frClose').onclick = () => $('friends').close();
