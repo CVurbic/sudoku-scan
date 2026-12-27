@@ -25,7 +25,7 @@ const loading = t => { $('loading').textContent = t; $('loading').hidden = !t; }
 // The screens: Igre and Povijest (on the tab bar), Sudoku's menu and its game, Tango. Going between them
 // animates nothing and keeps everything: a game stays on its board. Remembered, so a reload (or the app
 // opened again) comes back where the user was.
-const VIEWS = ['games', 'past', 'menu', 'drill', 'game', 'tmenu', 'tango', 'nit', 'mino', 'pas', 'mj', 'xw', 'xwplay', 'duel'];
+const VIEWS = ['games', 'past', 'menu', 'lead', 'drill', 'game', 'tmenu', 'tango', 'nit', 'mino', 'pas', 'mj', 'xw', 'xwplay', 'duel'];
 let view = 'games';
 function go(v) {
   if (armed) arm(0);
@@ -36,7 +36,7 @@ function go(v) {
   $('tabGames').ariaCurrent = v === 'games' ? 'page' : null;
   $('tabPast').ariaCurrent = v === 'past' ? 'page' : null;
   say('');   // a message belongs to the screen it was said on
-  ({ games: showGames, past: showPast, menu: showMenu, drill: showDrill, game: placeBubble, tmenu: showTmenu, tango: drawTango, nit: drawNit, mino: drawMino, pas: drawPas, mj: drawMj, xw: showXw, xwplay: drawXw, duel: duelShow })[v]();
+  ({ games: showGames, past: showPast, menu: showMenu, lead: showRanks, drill: showDrill, game: placeBubble, tmenu: showTmenu, tango: drawTango, nit: drawNit, mino: drawMino, pas: drawPas, mj: drawMj, xw: showXw, xwplay: drawXw, duel: duelShow })[v]();
   showRail();
 }
 
@@ -54,7 +54,7 @@ document.querySelectorAll('[data-stairs]').forEach(el => el.replaceWith(stairs(+
 
 // The rail (from 1100px, CSS): where you are, each game's state today, a dot where something waits.
 // Folded to icons by the button or [, kept; in a game it folds by itself and opens again after.
-const RAIL_ON = { games: 'games', past: 'past', menu: 'menu', drill: 'menu', game: 'menu', tmenu: 'tango', tango: 'tango', nit: 'nit', mino: 'mino', pas: 'pas', mj: 'mj', xw: 'xw', xwplay: 'xw', duel: 'menu' };
+const RAIL_ON = { games: 'games', past: 'past', menu: 'menu', lead: 'menu', drill: 'menu', game: 'menu', tmenu: 'tango', tango: 'tango', nit: 'nit', mino: 'mino', pas: 'pas', mj: 'mj', xw: 'xw', xwplay: 'xw', duel: 'menu' };
 const railMini = () => { try { return localStorage.railMini === '1'; } catch { return false; } };
 function showRail() {
   document.body.classList.toggle('railmini', railMini() || ['game', 'tango', 'nit', 'mino', 'pas', 'mj', 'xwplay'].includes(view));
@@ -241,6 +241,7 @@ function showToday() {
 $('tabGames').onclick = () => go('games');
 $('tabPast').onclick = () => go('past');
 $('menuBack').onclick = () => go('games');
+$('leadBack').onclick = () => go('menu');
 $('tileSudoku').onclick = () => go('menu');
 $('tileTango').onclick = () => go('tmenu');
 
@@ -651,14 +652,15 @@ function runClimb(others, ms, ask, then) {
 }
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// The menu's Ljestvica: the strip's day (dayOn), one level (remembered), its top eight and you; solved on a
+// Ljestvica (#lead, from the Sudoku menu): the menu's day (dayOn), one level (remembered), its top eight and you; solved on a
 // later day, you as a ghost row where you would have been. Your row comes from your own record of that day
 // (ponytail: shown even if that time was solved before the name was set, so never sent; a sent flag in
 // the record if that ever confuses). Under it, your places on the last 7 days at that level, from one
-// request. Asked again on every menu (ponytail: 4 small requests; a short cache if Supabase's free tier ever minds).
+// request. Asked again on every visit (ponytail: 4 small requests; a short cache if Supabase's free tier ever minds).
 let rankLvl = 0, ranksAsk = 0;
 try { rankLvl = +localStorage.sudokuRankLvl || 0; } catch {}
 async function showRanks() {
+  dayOn ??= dayKey();   // a reload right here: no menu has set it yet
   const day = dayOn, lvl = rankLvl, ask = ++ranksAsk, name = lbName(), mine = dailyDone()[`${day}/${lvl}`], late = dailyLate()[`${day}/${lvl}`];
   $('ranksDate').textContent = day === dayKey() ? 'danas' : `${new Date(day + 'T12:00').toLocaleDateString('hr', { weekday: 'short' })} ${+day.slice(8)}. ${+day.slice(5, 7)}.`;
   [...$('ranksLv').children].forEach((b, i) => b.ariaPressed = String(i === lvl));

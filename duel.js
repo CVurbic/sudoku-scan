@@ -289,7 +289,7 @@ function duelWatchShow(canWatch, watching, f) {
 // The duel's screen (invite, waiting room, result) and its row in the Sudoku menu.
 function duelShow() {
   duelRace();
-  $('duelBtn').querySelector('b').textContent = duel ? 'Nastavi duel' : 'Izazovi prijatelja';
+  $('duelBtn').querySelector('b').textContent = duel ? 'Nastavi duel' : 'Izazovi';
   if (view !== 'duel') return;
   const phase = !duel ? 'new' : !duel.start ? 'lobby' : duel.ms ? 'end' : 'play';
   if (phase === 'play') return duelBoard();

@@ -606,10 +606,11 @@ function showHistory() {
   $('historyEmpty').hidden = list.length > 0;
 }
 
-// The menu: the unfinished game on the board ("Nastavi"), the dailies of the day chosen in the strip
-// (dayOn: today, or one of the last two weeks), the last two other sudokus, that day's Ljestvica.
+// The menu: a card per level for the dailies of one day (dayOn: today, or one of the last two weeks, from ⋯),
+// one button that says what comes next for the card in the middle (cardLvl), and an unfinished other game ("Nastavi").
 let dayOn = null;   // set on the first menu (dayKey is defined further down)
 const STRIP = 14;
+let cardLvl = 0, cardsOf = '';   // cardsOf: the day and what is solved; when that changes, the next level comes to the middle
 // A day's three levels as small squares: filled solved on the day, outlined solved later.
 function dayMarks(date, done = dailyDone(), late = dailyLate()) {
   const m = document.createElement('span');
@@ -632,26 +633,35 @@ function showMenu() {
     b.onclick = () => { dayOn = date; showMenu(); };
     return b;
   }));
-  requestAnimationFrame(() => {   // the chosen day in the middle (today, at the end, stays at the right edge)
-    const on = strip.querySelector('[aria-pressed="true"]');
-    if (on) strip.scrollLeft = on.offsetLeft - (strip.clientWidth - on.offsetWidth) / 2;
-  });
-  $('dayLate').hidden = dayOn === dayKey();
-  $('dailyCount').textContent = `${shown.levels.filter(st => st?.solvedAt).length} od 3`;
-  $('homeDays').replaceChildren(...DAILY.map((_, i) => {
-    const st = shown.levels[i], lt = st?.solvedAt && late[`${dayOn}/${i}`];
-    const b = boardKey(i, st ? miniGrid({ givens: st.givens, done: st.values }, st.solvedAt) : miniGrid({ givens: dayLayout(dayOn, i) ?? sampleGrid(i) }),
-      st?.solvedAt ? `${lt ? '↺' : '✓'} ${clock(st.elapsed)}` : st?.elapsed ? 'u tijeku' : '');
-    b.classList.toggle('solved', !!st?.solvedAt);
-    b.classList.toggle('late', !!lt);
-    b.onclick = async () => {   // made on the first tap (up to ~1 s): the board dims meanwhile
-      if (!st) { b.ariaBusy = 'true'; await new Promise(r => setTimeout(r, 30)); }
-      openDaily(i, dayOn);
-      b.ariaBusy = null;
-    };
+  const today = dayOn === dayKey(), solvedAt = shown.levels.map(st => !!st?.solvedAt), of = dayOn + solvedAt;
+  $('dayLate').hidden = today;
+  $('menuTitle').textContent = today ? 'Današnji sudoku' : 'Raniji sudoku';
+  $('menuDate').textContent = new Date(dayOn + 'T12:00').toLocaleDateString('hr', { weekday: 'long', day: 'numeric', month: 'long' });
+  if (of !== cardsOf) {
+    cardsOf = of;
+    const going = shown.levels.findIndex(st => st?.elapsed && !st.solvedAt);
+    cardLvl = going >= 0 ? going : Math.max(0, solvedAt.indexOf(false));
+  }
+  $('homeDays').replaceChildren(...DAILY.map(([name], i) => {
+    const st = shown.levels[i], lt = st?.solvedAt && late[`${dayOn}/${i}`], b = document.createElement('button'), face = document.createElement('span'), nm = document.createElement('span');
+    b.className = 'lcard';
+    face.className = 'face';
+    nm.className = 'nm';
+    nm.append(stairs(i), Object.assign(document.createElement('b'), { textContent: name }),
+      Object.assign(document.createElement('small'), { textContent: st?.solvedAt ? `${lt ? '↺' : '✓'} ${clock(st.elapsed)}` : st?.elapsed ? clock(st.elapsed) : 'novo' }));
+    // squares, not digits: the digits show with the clock running (Kreni)
+    face.append(nm, st ? miniGrid({ givens: st.givens, done: st.values }, st.solvedAt) : miniGrid({ givens: dayLayout(dayOn, i) ?? sampleGrid(i) }));
+    b.append(face);
+    b.onclick = () => i === cardLvl ? openCard() : toCard(i);
     return b;
   }));
-  const key = task && !task.duel && celebrated !== task.solution.join('') ? task.solution.join('') : null;   // solved (or "Riješi sve"): nothing to go on with
+  $('menuDots').replaceChildren(...DAILY.map(([name], i) => {
+    const b = Object.assign(document.createElement('button'), { ariaLabel: name, className: solvedAt[i] ? 'done' : '', onclick: () => toCard(i) });
+    b.append(document.createElement('i'));
+    return b;
+  }));
+  toCard(cardLvl, true);
+  const key = task && !task.duel && !(task.daily && task.daily === dayOn) && celebrated !== task.solution.join('') ? task.solution.join('') : null;   // on the shown day's card already, or solved (or "Riješi sve"): nothing to go on with
   $('homeResume').hidden = !key;
   if (key) {
     const done = inputs.map((x, i) => task.givens[i] ? 0 : +x.value || 0), blanks = task.givens.filter(d => !d).length;
@@ -659,13 +669,64 @@ function showMenu() {
     $('homeResume').firstChild.replaceWith(miniGrid({ givens: task.givens.join(''), done: done.join('') }));
     $('resumeText').textContent = [gameKind(), level, `${done.filter(Boolean).length} od ${blanks}`, ...task.daily || task.random ? [clock(state().elapsed)] : []].join(' · ');
   }
-  const list = saved(), recent = list.filter(e => e.key !== key).slice(0, 2);
-  $('recent').replaceChildren(...recent.map(historyItem));
-  $('recentTitle').hidden = !recent.length;
+  const list = saved();
   $('historyAll').hidden = !list.length;
-  $('historyAll').firstChild.textContent = `Sva povijest (${list.length})`;
-  showRanks();
+  $('historyAll').lastChild.textContent = `Povijest (${list.length})`;
 }
+// The card in the middle: where the strip scrolls (phone) it goes there; where all three are side by side it is lit.
+const cardStep = () => { const [a, b] = $('homeDays').children; return b.offsetLeft - a.offsetLeft; };
+const cardsScroll = () => $('homeDays').scrollWidth > $('homeDays').clientWidth + 1;
+function toCard(i, still) {
+  if (still || !cardsScroll()) setCard(i, still);
+  if (cardsScroll()) $('homeDays').scrollTo({ left: i * cardStep(), behavior: still || reduced() ? 'instant' : 'smooth' });
+  cardDepth();
+}
+function setCard(i, still) {
+  cardLvl = i;
+  for (const id of ['homeDays', 'menuDots']) [...$(id).children].forEach((b, k) => b.ariaCurrent = String(k === i));
+  const sts = readDay(dayOn).levels, st = sts[i], next = sts.findIndex(x => !x?.solvedAt), low = l => DAILY[l][0].toLowerCase(), t = $('cardGo').firstChild;
+  const text = next < 0 ? dayOn === dayKey() ? `Nova igra, ${low(i)}` : 'Današnji sudoku' : st?.solvedAt ? `Dalje na ${low(next)}` : st?.elapsed ? 'Nastavi' : `Igraj ${low(i)}`;
+  $('cardGo').onclick = next < 0 ? dayOn === dayKey() ? () => newRandom(i, $('cardGo')) : () => { dayOn = dayKey(); showMenu(); } : st?.solvedAt ? () => toCard(next) : openCard;
+  if (t.textContent === text) return;
+  t.textContent = text;
+  if (!still && !reduced()) t.animate([{ opacity: .25, filter: 'blur(3px)' }, { opacity: 1, filter: 'blur(0)' }], { duration: 180, easing: 'cubic-bezier(.23,1,.32,1)' });
+}
+function cardDepth() {   // the neighbours a little smaller and paler, following the finger
+  const p = cardsScroll() ? $('homeDays').scrollLeft / cardStep() : null;
+  [...$('homeDays').children].forEach((b, i) => {
+    const d = p === null ? 0 : Math.min(1, Math.abs(p - i));
+    b.firstChild.style.transform = d ? `scale(${1 - .07 * d})` : '';
+    b.firstChild.style.opacity = d ? 1 - .45 * d : '';
+  });
+}
+$('homeDays').onscroll = () => {
+  if (!cardsScroll()) return;
+  cardDepth();
+  const i = Math.max(0, Math.min(2, Math.round($('homeDays').scrollLeft / cardStep())));
+  if (i !== cardLvl) setCard(i);
+};
+addEventListener('resize', () => view === 'menu' && toCard(cardLvl, true));
+addEventListener('keydown', e => {
+  if (view !== 'menu' || !/^Arrow(Left|Right)$/.test(e.key) || document.querySelector('dialog[open]')) return;
+  e.preventDefault();
+  toCard(Math.max(0, Math.min(2, cardLvl + (e.key === 'ArrowRight' ? 1 : -1))), true);
+});
+async function openCard() {   // made on the first tap (up to ~1 s): the board dims meanwhile
+  const i = cardLvl, date = dayOn, b = $('homeDays').children[i];
+  if (!readDay(date).levels[i]) { b.ariaBusy = 'true'; await new Promise(r => setTimeout(r, 30)); }
+  openDaily(i, date);
+}
+// The menu's sheets: a tap on what is in them, or beside them, closes them (a level of Nova igra: once it is made).
+for (const [btn, id] of [['menuMore', 'menuSheet'], ['newBtn', 'newSheet'], ['scanBtn', 'scanSheet']]) {
+  $(btn).onclick = () => $(id).showModal();
+  $(id).addEventListener('click', e => (e.target === $(id) || id !== 'newSheet' && e.target.closest('button')) && $(id).close());
+}
+$('menuMore').addEventListener('click', () => {   // the chosen day in the middle of the strip (today, at the end, stays at the right edge)
+  const strip = $('dayStrip'), on = strip.querySelector('[aria-pressed="true"]');
+  strip.scrollLeft = on.offsetLeft - (strip.clientWidth - on.offsetWidth) / 2;
+});
+$('file').addEventListener('change', () => $('scanSheet').close());
+$('ranksBtn').onclick = () => { rankLvl = cardLvl; go('lead'); };
 $('homeResume').onclick = () => task.daily ? openDaily(task.level, task.daily) : go('game');   // a daily: its card, the clock waits for it
 $('manualBtn').onclick = () => { clearBoard(); go('game'); };
 $('feel').onchange = () => localStorage.feel = $('feel').checked ? '1' : '0';
@@ -1472,7 +1533,7 @@ function makeDrill(keys, r = Math.random) {
 // ponytail: made on the tap (Teško up to ~3 s, the page waits); a Web Worker if that ever feels slow.
 // The pressed button (a level, or "Nova igra" on the solved card) says it is working meanwhile.
 async function newRandom(lvl, btn) {
-  const t = btn.querySelector('b') || btn, label = t.textContent, keys = [...$('newLevels').children, $('solvedNext')];
+  const t = btn.querySelector('b') || btn, label = t.textContent, keys = [...$('newLevels').children, $('solvedNext'), $('cardGo')];
   keys.forEach(b => b.disabled = true);
   t.textContent = 'Pripremam…';
   btn.ariaBusy = 'true';
@@ -1482,9 +1543,10 @@ async function newRandom(lvl, btn) {
   t.textContent = label;
   btn.ariaBusy = null;
   $('solved').close();
+  $('newSheet').close();
   startGame(p, lvl);
 }
-$('newLevels').replaceChildren(...DAILY.map((_, i) => { const b = boardKey(i, miniGrid({ givens: sampleGrid(i, 'nova') })); b.onclick = () => newRandom(i, b); return b; }));
+[...$('newLevels').children].forEach((b, i) => b.onclick = () => newRandom(i, b));
 
 // A sudoku ({ givens, solution }) on the board as a game: with help and a clock (level: LEVELS index).
 // more: a drill's own (newDrill).
@@ -1549,7 +1611,6 @@ $('drillList').append(...DRILL_LIST.map(([title, techs]) => {
   return g;
 }));
 [...$('drillFrom').children].forEach((b, i) => b.onclick = () => { drill.straight = !i; showDrill(); });
-$('drillBtn').prepend(techPic(DRILL_LIST[2][1].yWing[1]));
 $('drillBtn').onclick = () => go('drill');
 $('drillBack').onclick = () => go('menu');
 $('drillGo').onclick = () => newDrill(drillKeys(), drill.straight);

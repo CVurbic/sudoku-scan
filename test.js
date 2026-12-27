@@ -230,8 +230,8 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await page.evaluate(() => remember(task.solution, task.givens, Array(81).fill(0)));
   assert.strictEqual((await hist()).length, 1, 'no duplicate');
   await page.click('#backBtn');
-  assert.deepStrictEqual(await page.evaluate(() => [menu.hidden, game.hidden, homeResume.hidden, recent.children.length]), [false, true, true, 1], 'menu: solved, so no Nastavi; in Nedavno');
-  await page.$eval('#historyAll', b => b.scrollIntoView({ block: 'center' }));   // out from under the sticky dock (600 px window)
+  assert.deepStrictEqual(await page.evaluate(() => [menu.hidden, game.hidden, homeResume.hidden, historyAll.textContent]), [false, true, true, 'Povijest (1)'], 'menu: solved, so no Nastavi; in Povijest');
+  await page.click('#menuMore');
   await page.click('#historyAll');
   assert.strictEqual(await page.$eval('#historyList .hmeta b', b => b.textContent), 'Riješeno ✓');
   await page.click('#historyList .hrow');
@@ -241,9 +241,10 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   // 1b. "Nova igra": a random sudoku with help and a clock; notes, undo, same-digit light, spent digits,
   //     the board (wrong digits and notes too) back after a reload.
   await page.click('#backBtn');
+  await page.click('#newBtn');
   await page.click('#newLevels button');   // Lagano
   await page.waitForFunction(() => task?.random && !game.hidden);
-  assert.ok(await page.evaluate(() => toast.classList.contains('on') && /Savjet/.test(msg.textContent)), 'first games: the Savjet tip');
+  assert.ok(await page.evaluate(() => !newSheet.open && toast.classList.contains('on') && /Savjet/.test(msg.textContent)), 'first games: the Savjet tip');
   assert.deepStrictEqual(await page.evaluate(() => [hintBtn.hidden, undoBtn.hidden, undoBtn.disabled, solve(task.givens).length]), [false, false, true, 1], 'game: help, undo, one solution');
   const empty = await page.evaluate(() => task.givens.findIndex(d => !d));
   await page.evaluate(i => inputs[i].click(), empty);
@@ -311,11 +312,11 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await page.reload();
   await page.waitForFunction(() => !document.getElementById('file').disabled, { timeout: 120000 });
   assert.deepStrictEqual(await page.evaluate(i => [task.random, inputs[i].classList.contains('wrong'), task.elapsed > 0, gameName.textContent, game.hidden], empty), [true, true, true, 'Nova igra · Lagano', false], 'game back after reload');
-  // ‹ Izbornik keeps the game: "Nastavi" (not repeated in Nedavno) brings it back as it was; the clock waits in the menu.
+  // ‹ Izbornik keeps the game: "Nastavi" brings it back as it was; the clock waits in the menu.
   const before = await grid();
   await page.click('#backBtn');
-  const menuNow = await page.evaluate(() => [homeResume.hidden, resumeText.textContent, recent.children.length, historyAll.textContent]);
-  assert.ok(!menuNow[0] && /^Nova igra · Lagano · 1 od \d+ · \d+:\d\d$/.test(menuNow[1]) && menuNow[2] === 1 && /^Sva povijest \(2\)/.test(menuNow[3]), 'menu: Nastavi + Nedavno without it: ' + JSON.stringify(menuNow));
+  const menuNow = await page.evaluate(() => [homeResume.hidden, resumeText.textContent, historyAll.textContent]);
+  assert.ok(!menuNow[0] && /^Nova igra · Lagano · 1 od \d+ · \d+:\d\d$/.test(menuNow[1]) && menuNow[2] === 'Povijest (2)', 'menu: Nastavi, Povijest: ' + JSON.stringify(menuNow));
   const waited = await page.evaluate(() => task.elapsed);
   await new Promise(r => setTimeout(r, 1500));
   assert.strictEqual(await page.evaluate(() => task.elapsed), waited, 'clock stops in the menu');
@@ -323,9 +324,6 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await page.reload();
   await page.waitForFunction(() => !document.getElementById('file').disabled, { timeout: 120000 });
   assert.deepStrictEqual(await page.evaluate(() => [menu.hidden, game.hidden, homeResume.hidden]), [false, true, false], 'reload in the menu: still the menu');
-  // Nedavno: two rows at most; all of them behind "Sva povijest".
-  await page.evaluate(() => { localStorage.sudokuHistory = JSON.stringify([...saved(), ...[1, 2, 3].map(k => ({ key: 'x' + k, givens: '0'.repeat(81), done: '0'.repeat(81), first: k, last: k, diff: 10 }))]); showMenu(); });
-  assert.deepStrictEqual(await page.evaluate(() => [recent.children.length, historyAll.textContent.startsWith('Sva povijest (5)')]), [2, true], 'Nedavno: 2 rows, all in Sva povijest');
   await page.click('#homeResume');
   assert.deepStrictEqual([await page.evaluate(() => game.hidden), await grid()], [false, before], 'Nastavi: the game as it was');
   // Stuck (NUDGE_MS without a move, shortened here): the bubble out of Savjet, once per game; a tap puts it away.
@@ -359,7 +357,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await page.evaluate(() => solved.close());
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
   console.log('ripple: row, board, card after it');
-  console.log('game: tip, help, notes, undo, light, reload, menu (Nastavi, Nedavno ≤ 2, clock paused), stuck bubble once, techniques on the card, next one');
+  console.log('game: tip, help, notes, undo, light, reload, menu (Nastavi, clock paused), stuck bubble once, techniques on the card, next one');
   await page.click('#backBtn');
 
   // 1a. Daily sudokus: for a date the same three puzzles on every run, each with one solution, easy < medium < hard.
@@ -378,7 +376,16 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   assert.ok(layouts.every(Boolean), 'daily layouts: ' + layouts);
   // A board in the menu: that daily on the board under the veil (no digits, ▶ Kreni); the clock waits for it.
   // Then solo: no help buttons, a clashing digit shows red but is not judged, the clock runs, solving shows time + streak.
-  await page.click('#homeDays button');   // Lagano's board
+  // The cards: Lagano in the middle first; another one is chosen, not opened; the button speaks of the one chosen; arrows too.
+  const cardNow = () => page.evaluate(() => [cardLvl, cardGo.textContent, [...homeDays.children].map(b => b.ariaCurrent).join()]);
+  assert.deepStrictEqual(await cardNow(), [0, 'Igraj lagano', 'true,false,false'], 'cards: Lagano first');
+  await page.evaluate(() => homeDays.children[2].click());
+  await page.waitForFunction(() => cardLvl === 2);
+  assert.deepStrictEqual([await cardNow(), await page.evaluate(() => view)], [[2, 'Igraj teško', 'false,false,true'], 'menu'], 'cards: a tap beside chooses');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  assert.strictEqual(await page.evaluate(() => cardLvl), 0, 'cards: arrows');
+  await page.click('#cardGo');   // Lagano
   await page.waitForFunction(() => task?.daily && !game.hidden);
   await new Promise(r => setTimeout(r, 1200));
   assert.deepStrictEqual(await page.evaluate(() => [task.level, paused, veil.hidden, veilGo.textContent, veilNote.textContent, getComputedStyle(inputs[task.givens.findIndex(Boolean)]).color, daily.elapsed]),
@@ -395,7 +402,8 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await new Promise(r => setTimeout(r, 2200));
   assert.ok(await page.evaluate(() => daily.elapsed >= 1000 && nudge.hidden), 'daily: the clock runs, no stuck bubble');
   await page.click('#backBtn');
-  await page.click('#homeResume');   // Nastavi on today's daily: under the veil again ("Nastavi"); the clock stands
+  assert.deepStrictEqual(await page.evaluate(() => [homeResume.hidden, cardGo.textContent, cardLvl]), [true, 'Nastavi', 0], 'cards: a daily under way is on its card');
+  await page.click('#cardGo');   // Nastavi on today's daily: under the veil again ("Nastavi"); the clock stands
   const stood = await page.evaluate(() => daily.elapsed);
   await new Promise(r => setTimeout(r, 2200));
   assert.deepStrictEqual(await page.evaluate(() => [daily.elapsed, paused, veilGo.textContent, pauseBtn.hidden]), [stood, true, 'Nastavi', false], 'daily: back under the veil, the clock stands');
@@ -529,10 +537,26 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
       [...lbList.children].map(li => li.className + ':' + li.firstChild.textContent).join(','), lbDb.length - sentBefore, !!dailyLate()[`${day}/0`], !dailyDone()[`${day}/0`],
       solvedShare.hidden, solvedLevel.textContent];
     solvedMenu.click();
-    return r.concat(dayStrip.children[STRIP - 2].querySelector('.marks i').className, homeDays.firstChild.lastChild.textContent.startsWith('↺'));
+    return r.concat(dayStrip.children[STRIP - 2].querySelector('.marks i').className, homeDays.firstChild.querySelector('small').textContent.startsWith('↺'));
   });
   assert.deepStrictEqual(late, [true, true, true, 'Na vrijeme bio bi 2. od 3', 'p1:1,ghost:(2),p2:2', 2, true, true, true, 'Današnji', 'l', true],
     'yesterday\'s daily: yours only, "bio bi 2.", ghost row, on to today\'s; the strip marks it');
+  // Another day says so, and all solved: back to today's; today all solved: a new game at the card's level.
+  const ends = await page.evaluate(() => {
+    const was = localStorage.sudokuDays, y = dayOn, all = [0, 1, 2].map(() => ({ givens: '0'.repeat(81), values: '1'.repeat(81), elapsed: 9000, solvedAt: 1 }));
+    localStorage.sudokuDays = JSON.stringify({ ...JSON.parse(was), [y]: all, [dayKey()]: all });
+    showMenu();
+    const r = [menuTitle.textContent, cardGo.textContent];
+    cardGo.click();
+    r.push(menuTitle.textContent, dayOn === dayKey(), cardGo.textContent);
+    localStorage.sudokuDays = was;
+    showMenu();
+    return r.concat(cardLvl, cardGo.textContent);   // Lagano solved above
+  });
+  assert.deepStrictEqual(ends, ['Raniji sudoku', 'Današnji sudoku', 'Današnji sudoku', true, 'Nova igra, lagano', 1, 'Igraj srednje'], 'cards: what comes after');
+  await page.evaluate(() => { toCard(1, true); ranksBtn.click(); });
+  assert.deepStrictEqual(await page.evaluate(() => [view, rankLvl, ranksDate.textContent]), ['lead', 1, 'danas'], 'Ljestvica: at the card\'s level');
+  await page.click('#leadBack');
   await page.evaluate(() => { dayOn = dayKey(); days = readDay(); });
   console.log(`daily: same puzzles per date, levels ${gen.diffs.join("/")}%, on the board under the veil + Kreni, solo, duplicates only, clock (stands under the veil, ‖ pauses), "${card[1]}"; board: name once, top five + you, offline queue; menu Ljestvica: days, levels; typed in again → the daily`);
 
@@ -557,6 +581,8 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
     });
     assert.deepStrictEqual(bad, [21, 21, []], 'drills: each sudoku needs just its techniques');
     await p.evaluate(() => go('menu'));
+    await p.click('#menuMore');
+    await new Promise(r => setTimeout(r, 300));
     await p.click('#drillBtn');
     assert.deepStrictEqual(await p.evaluate(() => [view, drillGo.textContent, drill.straight]), ['drill', 'Kreni: Kliješta', true], 'drill page: Y-Wing chosen first');
     for (const k of ['pair', 'xWing']) await p.evaluate(k => document.querySelector(`[data-tech="${k}"]`).click(), k);
@@ -1284,6 +1310,8 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await lp.waitForFunction(() => !document.getElementById('liveBtn').disabled, { timeout: 120000 });
   assert.strictEqual(await lp.evaluate(() => view), 'games', 'a fresh start: Igre');
   await lp.click('#tileSudoku');   // Skeniraj lives on the sudoku's screen
+  await lp.click('#scanBtn');
+  await new Promise(r => setTimeout(r, 300));   // the sheet slides up
   await lp.click('#liveBtn');
   await lp.waitForFunction(() => live?.frozen, { timeout: 30000 });
   await new Promise(r => setTimeout(r, 500));   // the picture slides up (liftGrid)

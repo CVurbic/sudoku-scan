@@ -100,7 +100,7 @@ body { margin: 0 auto; max-width: 520px; min-height: 100dvh; display: flex; flex
   background: var(--ground); color: var(--text); font: 400 16px/1.45 var(--font); -webkit-tap-highlight-color: transparent; }
 
 /* Two states: the menu (#menu) and the game (#game, only the game). */
-#menu, #game { flex: 1; display: flex; flex-direction: column; gap: var(--gap); }
+#menu, #lead, #game { flex: 1; display: flex; flex-direction: column; gap: var(--gap); }
 .bar { display: flex; align-items: center; gap: 10px; height: 56px; }
 .bar h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
 .mark { width: 22px; height: 22px; flex: none; color: var(--text); }
@@ -165,10 +165,10 @@ svg.i { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor;
 /* The game's top bar: back to the menu, the clock, ⋯. */
 .ghead { display: flex; flex-direction: column; gap: var(--gap); }
 .gbar { display: flex; align-items: center; height: 56px; margin: 0 -8px; }
-#backBtn, #menuBack, #drillBack, #tangoBack, #nitBack, #minoBack, #pasBack, #mjBack { margin-right: auto; gap: 2px; min-height: 44px; padding: 0 8px; border-color: transparent; background: transparent; }
-#menuBack, #drillBack { margin-left: -8px; }
+#backBtn, #menuBack, #leadBack, #drillBack, #tangoBack, #nitBack, #minoBack, #pasBack, #mjBack { margin-right: auto; gap: 2px; min-height: 44px; padding: 0 8px; border-color: transparent; background: transparent; }
+#menuBack, #leadBack, #drillBack { margin-left: -8px; }
 #timer, #tangoTimer, #nitTimer, #minoTimer, #pasTimer, #mjTimer { padding: 0 4px; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
-#moreBtn, #pauseBtn { width: 44px; min-height: 44px; padding: 0; border-color: transparent; background: transparent; }
+#moreBtn, #menuMore, #pauseBtn { width: 44px; min-height: 44px; padding: 0; border-color: transparent; background: transparent; }
 /* The veil (pause): the board unreadable (blurred, the digits gone), one big ▶ over it, a line under it;
    the controls asleep. Seen once per game: it may ease in. */
 #veil { position: absolute; top: 0; left: 0; z-index: 3; display: grid; place-items: center; width: 100%; aspect-ratio: 1;
@@ -217,13 +217,52 @@ span.hrow { display: flex; align-items: center; }   /* a row that opens nothing 
 .hmeta small { color: var(--muted); font-size: 14px; }
 .hdel { min-height: 40px; padding: 0 12px; border-color: transparent; background: transparent; color: var(--muted); font-size: 15px; }
 
-/* The menu: the game to go on with, today's dailies, a new game, the last sudokus (showMenu). */
-#home { display: flex; flex-direction: column; gap: var(--gap); }
-#homeSide { display: flex; flex-direction: column; gap: var(--gap); }
+/* The Sudoku menu (showMenu): a card per level in its colour, one button, four quiet ones. The card takes what
+   the screen's height leaves (--cw), so the four stay on the first screen. */
+.bar { display: flex; align-items: center; }
+#menuMore { margin-right: -8px; }
+#menu { --cw: clamp(220px, min(100vw - 75px, 100dvh - 420px), 320px); padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+#menu:has(#homeResume:not([hidden])) { --cw: clamp(220px, min(100vw - 75px, 100dvh - 505px), 320px); }
+.mtop { text-align: center; }
+.mtop h1 { margin: 0; font-size: 26px; font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; }
+.mtop p { margin: 2px 0 0; color: var(--muted); }
+.mtop p::first-letter { text-transform: uppercase; }
+#homeDays { position: relative; display: flex; gap: 12px; flex: none; margin: 0 calc(-1 * var(--gutter)); padding: 4px calc(50% + var(--gutter) - var(--cw) / 2); overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+#homeDays::-webkit-scrollbar { display: none; }
+.lcard { flex: 0 0 var(--cw); display: block; min-height: 0; padding: 0; border: 0; border-radius: 22px; background: none; text-align: left; scroll-snap-align: center; }
+.lcard:active { transform: none; }
+.lcard:nth-child(1) { --c: var(--easy); --mix: 24%; } .lcard:nth-child(2) { --c: var(--medium); --mix: 36%; } .lcard:nth-child(3) { --c: var(--hard); --mix: 34%; }
+.face { display: block; padding: 16px; border-radius: inherit; background: color-mix(in srgb, var(--c) var(--mix), var(--surface)); will-change: transform; }
+.lcard .nm { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.lcard .nm b { flex: 1; font-size: calc(var(--cw) * .095); font-weight: 700; line-height: 1.1; letter-spacing: -.025em; }
+.lcard .nm small { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.lcard .stairs i { background: color-mix(in srgb, var(--text) 20%, transparent); } .lcard .stairs i.f { background: var(--text); }
+.lcard .mb { border-radius: 6px; transition: opacity .2s ease-out; }
+.lcard[aria-busy="true"] .mb { opacity: .35; }
+#menuDots { display: flex; justify-content: center; margin: -6px 0; }
+#menuDots button { width: 44px; min-height: 44px; padding: 0; border: 0; background: none; }
+#menuDots i { width: 8px; height: 8px; border-radius: 4px; background: var(--control); transition: width .18s cubic-bezier(.23, 1, .32, 1), background-color .18s ease; }
+#menuDots .done i { background: var(--positive); }
+#menuDots [aria-current="true"] i { width: 22px; background: var(--text); }
+#cardGo { flex: none; width: 100%; max-width: 440px; min-height: 56px; margin: 0 auto; border-color: var(--primary); border-radius: 12px; background: var(--primary); color: var(--on-primary); font-size: 18px; }
+#cardGo:disabled { opacity: .7; }
+.mlinks { display: grid; grid-template-columns: repeat(4, 1fr); width: 100%; max-width: 440px; margin: auto auto 0; }
+.mlinks button { flex-direction: column; gap: 5px; min-height: 60px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 13px; font-weight: 600; }
+.mlinks b { font-weight: inherit; }
+@media (hover: hover) { .mlinks button:hover { color: var(--text); } }
+#lead { width: 100%; max-width: 520px; margin: 0 auto; padding-bottom: 32px; }
+#lead h1 { margin: -4px 0 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
+#lead h1 small { color: var(--muted); font-size: 16px; font-weight: 500; letter-spacing: 0; }
+/* its sheets: ⋯, Nova igra, Skeniraj */
+.msheet .sheet { touch-action: auto; }
+.msheet h2 { margin: 8px 12px 12px; font-size: 18px; }
+.msheet .sheet > button, .msheet .btn { justify-content: flex-start; gap: 14px; min-height: 52px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: var(--text); font-weight: 500; }
+.msheet .sheet > button:disabled, #file:disabled + label[for="file"].btn { background: transparent; color: var(--muted); }
+.msheet svg.i { color: var(--muted); }
 /* What opens a game looks like a key: an edge under it, and it gives on press (the button's scale). */
 .key { border: 1px solid var(--control); border-radius: 14px; background: var(--surface); box-shadow: inset 0 -3px 0 var(--raised); text-align: left; }
 @media (hover: hover) and (pointer: fine) { .key:hover { border-color: var(--muted); } }
-#homeResume { justify-content: flex-start; gap: 14px; padding: 10px 12px 12px 10px; }
+#homeResume { width: 100%; max-width: 440px; margin: 0 auto; justify-content: flex-start; gap: 14px; padding: 10px 12px 12px 10px; }
 #homeResume .mb { width: 56px; }
 #homeResume .hmeta { flex: 1; }
 #homeResume b { font-size: 18px; font-weight: 700; }
@@ -242,8 +281,6 @@ span.hrow { display: flex; align-items: center; }   /* a row that opens nothing 
 .board.solved small { color: var(--positive); font-weight: 600; }
 .board[aria-busy="true"] .mb { opacity: .35; transition: opacity .2s ease-out; }   /* "Nova igra" being made */
 .board[aria-busy="true"] .stairs { display: none; }
-#home h2, #homeSide h2 { margin: 8px 0 0; color: var(--muted); font-size: 14px; font-weight: 600; }
-#home > h1 { margin: -4px 0 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
 /* Dinango's page (showTmenu): as the sudoku's menu, the next daily marked, Nova igra as three keys, today's Ljestvica. */
 .tpage { display: flex; flex-direction: column; gap: var(--gap); max-width: 560px; }
 .tpage > h1 { margin: -4px 0 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
@@ -260,11 +297,6 @@ span.hrow { display: flex; align-items: center; }   /* a row that opens nothing 
 .mb .g { fill: var(--text); opacity: .82; }
 .mb .u { fill: var(--hue); opacity: .45; }
 .mb.full .u { fill: var(--positive); opacity: .4; }
-#recent { padding: 0; }
-#historyAll { justify-content: space-between; min-height: 44px; margin-top: -4px; padding: 0 4px; border-color: transparent; background: transparent;
-  color: var(--muted); font-size: 15px; }
-.links { display: flex; justify-content: center; gap: 8px; }
-.links button { min-height: 44px; padding: 0 12px; border-color: transparent; background: transparent; color: var(--muted); font-size: 15px; }
 #historyEmpty { margin: 8px 0; color: var(--muted); }
 
 /* The board: 81 inputs, thin cell lines, ink lines after the 3rd and 6th column and row. */
@@ -609,7 +641,7 @@ button, .btn { display: inline-flex; align-items: center; justify-content: cente
   font: 500 16px/1.2 var(--font); text-align: center; cursor: pointer; user-select: none;
   transition: transform .12s ease-out, background-color .14s ease-out, border-color .14s ease-out; }
 button:active, .btn:active { transform: scale(.97); }
-#liveBtn, #setTask { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+#setTask { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
 button:disabled, #file:disabled + label[for="file"].btn { background: var(--raised); border-color: var(--raised); color: var(--muted);
   cursor: default; transform: none; }
 :focus-visible, #file:focus-visible + .btn { outline: 3px solid var(--hue); outline-offset: 2px; }
@@ -639,14 +671,14 @@ button:disabled, #file:disabled + label[for="file"].btn { background: var(--rais
   border-right: 1px solid var(--control); border-bottom: 1px solid var(--control); transform: rotate(45deg); }
 
 /* ⋯: a bottom sheet with the rare things. Slides up, a little faster down. */
-#more, #lvPick { width: min(100%, 520px); max-width: none; margin: auto auto 0; padding: 0; border: 0; border-radius: 16px 16px 0 0;
+#more, #lvPick, .msheet { width: min(100%, 520px); max-width: none; margin: auto auto 0; padding: 0; border: 0; border-radius: 16px 16px 0 0;
   background: var(--surface); color: var(--text); box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.25);
   transform: translateY(100%); transition: transform .18s cubic-bezier(0.32, 0.72, 0, 1), overlay .18s allow-discrete, display .18s allow-discrete; }
-#more[open], #lvPick[open] { transform: none; transition-duration: .24s; }
-@starting-style { #more[open], #lvPick[open] { transform: translateY(100%); } }
-#more::backdrop, #lvPick::backdrop { background: rgba(0, 0, 0, 0); transition: background-color .18s, overlay .18s allow-discrete, display .18s allow-discrete; }
-#more[open]::backdrop, #lvPick[open]::backdrop { background: rgba(0, 0, 0, 0.45); }
-@starting-style { #more[open]::backdrop, #lvPick[open]::backdrop { background: rgba(0, 0, 0, 0); } }
+#more[open], #lvPick[open], .msheet[open] { transform: none; transition-duration: .24s; }
+@starting-style { #more[open], #lvPick[open], .msheet[open] { transform: translateY(100%); } }
+#more::backdrop, #lvPick::backdrop, .msheet::backdrop { background: rgba(0, 0, 0, 0); transition: background-color .18s, overlay .18s allow-discrete, display .18s allow-discrete; }
+#more[open]::backdrop, #lvPick[open]::backdrop, .msheet[open]::backdrop { background: rgba(0, 0, 0, 0.45); }
+@starting-style { #more[open]::backdrop, #lvPick[open]::backdrop, .msheet[open]::backdrop { background: rgba(0, 0, 0, 0); } }
 .sheet { display: flex; flex-direction: column; padding: 8px 8px calc(16px + env(safe-area-inset-bottom)); touch-action: none; }   /* a drag moves the sheet, not the page */
 .grab { width: 36px; height: 4px; margin: 0 auto 8px; border-radius: 2px; background: var(--control); }
 .sheet button { justify-content: space-between; gap: 12px; min-height: 52px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; text-align: left; }
@@ -658,9 +690,9 @@ button:disabled, #file:disabled + label[for="file"].btn { background: var(--rais
 #themePick { display: flex; flex-wrap: wrap; gap: 12px; padding: 0 12px 12px; }
 .sheet #themePick button { min-height: 0; width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 50%; }
 #lvTitle { margin: 8px 8px 12px; font-size: 18px; }
-#lvKeys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
-.sheet #lvKeys button { flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 88px; border: 1px solid var(--line); }
-.sheet #lvKeys .stairs { flex-direction: row; }
+.lvkeys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
+.sheet .lvkeys button { flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 88px; border: 1px solid var(--line); }
+.sheet .lvkeys .stairs { flex-direction: row; }
 .sheet form button { width: 100%; justify-content: center; }
 #themePick i { width: 40px; height: 40px; border-radius: 50%; outline: 1px solid rgb(0 0 0 / .14); outline-offset: -1px; transition: transform .14s ease-out; }
 #themePick button:active i { transform: scale(.9); }
@@ -743,12 +775,7 @@ canvas { max-width: 100%; }
 #warped:not([width]) { display: none; }   /* no scan yet */
 #aboutClose { width: 100%; }
 
-/* Capture dock: on the phone it stays under the thumb. While OpenCV and the model load, a quiet line says so. */
-.dock { position: sticky; bottom: 0; margin: auto calc(-1 * var(--gutter)) 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap);
-  padding: 12px var(--gutter) calc(12px + env(safe-area-inset-bottom)); background: var(--ground); border-top: 1px solid var(--line); }
-.dock .btn, .dock button { gap: 8px; }
-.dock .dtitle { display: none; }   /* on a big screen the dock is a card: "Sudoku s papira" */
-#loading { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 14px; text-align: center; }
+#loading { margin: 0 12px 8px; color: var(--muted); font-size: 14px; }
 
 /* Digits: one row of nine on the phone, no key background; the count of each still to place under it. */
 #pad { display: grid; grid-template-columns: repeat(9, 1fr); width: 100%; }
@@ -779,16 +806,8 @@ canvas { max-width: 100%; }
 @media (min-width: 880px) {
   :root { --col: min(600px, calc(100dvh - 56px), calc(100vw - 440px)); }   /* the board's (and the cards') column; 48px gap, then 340px; fits 880px */
   body { max-width: none; }
-  #menu, #game { display: grid; justify-content: center; align-content: start; column-gap: 48px; row-gap: var(--gap); padding-bottom: 32px;
+  #game { display: grid; justify-content: center; align-content: start; column-gap: 48px; row-gap: var(--gap); padding-bottom: 32px;
     grid-template-columns: var(--col) 340px; }
-  #menu { grid-template-areas: "bar bar" "home dock" "home side" "home ."; grid-template-rows: auto auto auto 1fr; }
-  #menu .bar { grid-area: bar; }
-  #home { grid-area: home; }
-  #homeSide { grid-area: side; margin-top: 12px; }
-  #menu #dayStrip { margin: 0 0 12px; padding: 2px 0 4px; }   /* in its column: no bleed to the screen edge */
-  .dock { grid-area: dock; align-self: start; position: static; grid-template-columns: 1fr; margin: 0; padding: 18px; border: 0; border-radius: 14px; background: var(--surface); }
-  .dock .dtitle { display: block; order: -2; font-size: 17px; }
-  #liveBtn { order: -1; }
   #games, #past, #tango, #nit, #mino, #pas, #xw, #xwplay { width: 100%; max-width: 520px; margin: 0 auto; }   /* one column, as on the phone */
   #tabs { width: 520px; margin: auto auto 0; border: 1px solid var(--line); border-bottom: 0; border-radius: 14px 14px 0 0; }
   /* The last row takes the board's spare height, so the controls keep their own (no stretched keys). */
@@ -1167,8 +1186,6 @@ canvas { max-width: 100%; }
 /* Ljestvica in the menu: the strip's day, one level (a segmented switch), its top eight and you; under it
    your places on the last 7 days. The menu is seen often: rows fade in only when they change, and on
    another day or level the old ones stay, dimmed, until the new ones are in. */
-.rhead { display: flex; align-items: baseline; gap: 10px; margin: 6px 0 0; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
-.rhead small { color: var(--muted); font-size: 14px; font-weight: 500; }
 .seg { display: grid; grid-template-columns: repeat(3, 1fr); padding: 4px; border-radius: 12px; background: var(--raised); }
 .seg button { gap: 6px; min-height: 40px; padding: 0 4px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-size: 14px; font-weight: 600; }
 .seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
@@ -1189,14 +1206,14 @@ canvas { max-width: 100%; }
 #weekSum { display: flex; justify-content: space-between; margin: 6px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 14px; }
 
 /* The day strip over the dailies: the last two weeks, today at the right; each day its three levels. */
-#dayStrip { position: relative; display: flex; gap: 8px; margin: 0 calc(-1 * var(--gutter)) 12px; padding: 2px var(--gutter) 4px; overflow-x: auto; scrollbar-width: none; }
+#dayStrip { position: relative; display: flex; gap: 8px; margin: 0 -8px; padding: 2px 16px 12px; overflow-x: auto; scrollbar-width: none; }
 #dayStrip::-webkit-scrollbar { display: none; }
-.chip { flex: none; flex-direction: column; gap: 4px; width: 56px; min-height: 0; padding: 8px 0 9px; border-radius: 12px; }
+.sheet .chip { flex: none; flex-direction: column; justify-content: center; align-items: center; gap: 4px; width: 56px; min-height: 0; padding: 8px 0 9px; border: 1px solid var(--control); border-radius: 12px; }
 .chip small { color: var(--muted); font-size: 12px; font-weight: 600; }
 .chip b { font-size: 18px; font-weight: 700; line-height: 1; }
-.chip[aria-pressed="true"] { border-color: var(--primary); background: var(--primary); color: var(--on-primary); box-shadow: none; }
+.sheet .chip[aria-pressed="true"] { border-color: var(--primary); background: var(--primary); color: var(--on-primary); box-shadow: none; }
 .chip[aria-pressed="true"] small { color: inherit; opacity: .75; }
-.marks { display: inline-flex; gap: 3px; }
+.sheet .chip .marks { flex-direction: row; } .marks { display: inline-flex; gap: 3px; }
 .marks i { width: 7px; height: 7px; border-radius: 2px; box-shadow: inset 0 0 0 1.5px var(--control); }
 .marks i:nth-child(1) { --c: var(--easy); } .marks i:nth-child(2) { --c: var(--medium); } .marks i:nth-child(3) { --c: var(--hard); }
 .marks i.f { background: var(--c); box-shadow: none; }
@@ -1207,6 +1224,21 @@ canvas { max-width: 100%; }
 .board.late small { color: var(--hue); }
 .hmeta b.solved { color: var(--positive); }
 
+@media (min-width: 800px) {
+  body:has(#menu:not([hidden])) { max-width: none; }
+  /* All three cards at once: the one the button speaks of is lit. */
+  #menu { width: 100%; max-width: 900px; margin: 0 auto; padding-bottom: 32px; }
+  #menu, #menu:has(#homeResume:not([hidden])) { --cw: min(280px, (100% - 32px) / 3); }
+  .mtop { margin-top: clamp(0px, 8dvh, 72px); }
+  #homeDays { justify-content: center; gap: 16px; margin: 12px 0; padding: 4px 0; overflow: visible; }
+  #menuDots { display: none; }
+  .lcard .nm b { font-size: 26px; }
+  .lcard .face { opacity: .5; transition: opacity .2s ease; }
+  .lcard[aria-current="true"] .face { opacity: 1; }
+  .mlinks { margin-top: 12px; }
+}
+@media (min-width: 800px) and (hover: hover) { .lcard:not([aria-current="true"]):hover .face { opacity: .8; } }
+
 /* Reduced motion: nothing travels or grows; fades stay. */
 @media (prefers-reduced-motion: reduce) {
   #solved[open], #about[open], #acct[open], #solved .tick path, #tb.won button svg, #nb.won .nk, .nring, #mb > i, #minoTimer.hit, #mjTimer.hit { animation: none; stroke-dashoffset: 0; }
@@ -1214,9 +1246,9 @@ canvas { max-width: 100%; }
   .mt, .mt.gone { transition: opacity .15s, visibility 0s .15s; transform: none; }
   #mb > i.hold::after { animation: none; --p: 1; }
   #toast, #toast.on { transform: none !important; }   /* over the desktop placement too */
-  #more, #more[open], #lvPick, #lvPick[open], #live video, #live canvas { transform: none; }
-  #more, #lvPick, #live video, #live canvas, .diffpill .dfill, .sw, .sw::after { transition: none; }
-  @starting-style { #more[open], #lvPick[open] { transform: none; } }
+  #more, #more[open], #lvPick, .msheet, #lvPick[open], .msheet[open], #live video, #live canvas { transform: none; }
+  #more, #lvPick, .msheet, #live video, #live canvas, .diffpill .dfill, .sw, .sw::after { transition: none; }
+  @starting-style { #more[open], #lvPick[open], .msheet[open] { transform: none; } }
   button:active, .btn:active { transform: none; }
   .lblist li { animation-name: fade; }
 }
@@ -1271,10 +1303,7 @@ canvas { max-width: 100%; }
 #grid input:not(.wrong, .bad, .focus) { box-shadow: inset 0 3px 6px var(--drop); }
 #grid input.given:not(.wrong, .bad, .focus) { box-shadow: inset 0 2px 0 var(--lit), inset 2px 0 0 var(--lit), inset 0 -5px 0 var(--edge), inset -2px 0 0 var(--edge); padding-bottom: 4px; }
 
-/* Duel (duel.js): its row in the Sudoku menu, its screen, and the race over the board. */
-#duelBtn { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 14px; text-align: left; }
-#duelBtn > span:nth-of-type(1) { flex: 1; display: flex; flex-direction: column; }
-#duelBtn small { color: var(--muted); font-size: 13px; font-weight: 500; }
+/* Duel (duel.js): its screen, and the race over the board. */
 #duel { flex: 1; display: flex; flex-direction: column; gap: var(--gap); width: 100%; max-width: 520px; margin: 0 auto; }
 .dcard { padding: 20px; border-radius: 14px; background: var(--surface); }
 .dcard h2 { margin: 0 0 4px; font-size: 22px; letter-spacing: -.01em; }
@@ -1386,10 +1415,6 @@ canvas { max-width: 100%; }
 .mb .f { fill: var(--hue); }
 .mb .w { fill: none; stroke: var(--hue); stroke-width: 1.8; }
 .mb .x { stroke: var(--negative); stroke-width: 2.2; stroke-linecap: round; }
-#drillBtn { display: flex; align-items: center; gap: 14px; width: 100%; padding: 10px 14px 12px 10px; }
-#drillBtn .mb { width: 56px; }
-#drillBtn > span:nth-of-type(1) { flex: 1; display: flex; flex-direction: column; }
-#drillBtn small { color: var(--muted); font-size: 13px; font-weight: 500; }
 #drill .tpage { max-width: 860px; }
 #drill .dsub { margin: -4px 0 0; color: var(--muted); }
 .dgroup { display: grid; gap: 8px; margin-bottom: 14px; }

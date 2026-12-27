@@ -64,7 +64,7 @@
 <dialog id="lvPick" aria-labelledby="lvTitle">
   <div class="sheet">
     <h2 id="lvTitle"></h2>
-    <div id="lvKeys">
+    <div id="lvKeys" class="lvkeys">
       <button><span data-stairs="0"></span><b>Lagano</b></button>
       <button><span data-stairs="1"></span><b>Srednje</b></button>
       <button><span data-stairs="2"></span><b>Teško</b></button>
@@ -104,6 +104,38 @@
     <button id="acctGoogle" class="gbtn out"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.8 6C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 2.9-2.2 5.4-4.7 7.1l7.6 5.9c4.4-4.1 6.9-10.1 6.9-17.5z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.3.8-4.7l-7.8-6C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.8-6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.2-13.5-10l-7.8 6C6.6 42.6 14.6 48 24 48z"/></svg>Nastavi s Googleom</button>
     <button id="acctOut">Odjava</button>
     <p id="acctFine" class="fine"></p>
+  </div>
+</dialog>
+<!-- The Sudoku menu's three sheets: ⋯, Nova igra, Skeniraj. -->
+<dialog id="menuSheet" class="msheet" aria-label="Više">
+  <div class="sheet">
+    <h2>Raniji dani</h2>
+    <div id="dayStrip"></div>   <!-- the last two weeks, today on the right -->
+    <hr>
+    <button id="drillBtn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 00-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0012 3z"/></svg>Vježbaj tehnike</button>
+    <button id="historyAll"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7.500v5l3 2"/></svg><span></span></button>
+    <button id="aboutBtn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M12 11v5M12 8h.01"/></svg>O aplikaciji</button>
+  </div>
+</dialog>
+<dialog id="newSheet" class="msheet" aria-labelledby="newTitle">
+  <div class="sheet">
+    <h2 id="newTitle">Nova igra <small>sa savjetima</small></h2>
+    <div id="newLevels" class="lvkeys">
+      <button><span data-stairs="0"></span><b>Lagano</b></button>
+      <button><span data-stairs="1"></span><b>Srednje</b></button>
+      <button><span data-stairs="2"></span><b>Teško</b></button>
+    </div>
+    <form method="dialog"><button>Odustani</button></form>
+  </div>
+</dialog>
+<dialog id="scanSheet" class="msheet" aria-labelledby="scanTitle">
+  <div class="sheet">
+    <h2 id="scanTitle">Sudoku s papira</h2>
+    <p id="loading">Učitavam OpenCV…</p>
+    <button id="liveBtn" disabled><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Skeniraj kamerom</button>
+    <input type="file" id="file" accept="image/*" disabled>
+    <label for="file" class="btn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="9" cy="9" r="1.6"/><path d="M20 15l-5-5-9 10"/></svg>Iz galerije</label>
+    <button id="manualBtn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z"/></svg>Upiši ručno</button>
   </div>
 </dialog>
 <dialog id="more" aria-label="Više">
@@ -353,50 +385,39 @@
 <section id="menu" hidden>
   <header class="bar">
     <button id="menuBack"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Igre</button>
+    <button id="menuMore" aria-label="Više"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/></svg></button>
   </header>
-  <div id="home">
-    <h1>Sudoku</h1>
-    <button id="homeResume" class="key" hidden><canvas></canvas><span class="hmeta"><b>Nastavi</b><small id="resumeText"></small></span><span class="play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg></span></button>
-    <!-- Every level is a small board with its givens where they are: many on Lagano, few on Teško. -->
-    <div class="hsec">
-      <h3>Dnevni<span id="dailyCount" class="tag"></span></h3>
-      <!-- The last two weeks, today on the right: a day's three boards and its Ljestvica. -->
-      <div id="dayStrip"></div>
-      <p id="dayLate" class="late" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6L4 8.7"/><path d="M4 4v4.7h4.7"/><path d="M12 8v4l3 2"/></svg>Naknadno: sat ide kao i inače, rezultat je samo tvoj. Vidjet ćeš koje bi mjesto bio.</p>
-      <div id="homeDays" class="boards"></div>
-    </div>
-    <button id="duelBtn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 5h11l-2 3.5 2 3.5H5"/></svg><span><b>Izazovi prijatelja</b><small>Isti sudoku uživo, tko će brže</small></span><span aria-hidden="true">›</span></button>
-    <div class="hsec">
-      <h3>Nova igra<span class="tag"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 00-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0012 3z"/></svg>sa savjetima</span></h3>
-      <div id="newLevels" class="boards"></div>
-    </div>
-    <button id="drillBtn" class="key"><span><b>Vježbaj tehnike</b><small>Izaberi tehniku, sudoku će je tražiti</small></span><span aria-hidden="true">›</span></button>
-    <h2 id="recentTitle">Nedavno</h2>
-    <ul id="recent" class="hlist"></ul>
-    <button id="historyAll"><span></span><span aria-hidden="true">›</span></button>
+  <div class="mtop"><h1 id="menuTitle"></h1><p id="menuDate"></p></div>
+  <p id="dayLate" class="late" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6L4 8.7"/><path d="M4 4v4.7h4.7"/><path d="M12 8v4l3 2"/></svg>Naknadno: sat ide kao i inače, rezultat je samo tvoj. Vidjet ćeš koje bi mjesto bio.</p>
+  <!-- A card per level in its colour: swiped on the phone, side by side on a big screen (showMenu). -->
+  <div id="homeDays"></div>
+  <div id="menuDots"></div>
+  <button id="cardGo"><b></b></button>
+  <button id="homeResume" class="key" hidden><canvas></canvas><span class="hmeta"><b>Nastavi</b><small id="resumeText"></small></span><span class="play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg></span></button>
+  <div class="mlinks">
+    <button id="newBtn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nova igra</button>
+    <button id="scanBtn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Skeniraj</button>
+    <button id="duelBtn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 5h11l-2 3.5 2 3.5H5"/></svg><b>Izazovi</b></button>
+    <button id="ranksBtn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v6a4 4 0 0 1-8 0zM12 14v5M8 20h8M8 6H4c0 3 1.500 5 4 5M16 6h4c0 3-1.500 5-4 5"/></svg>Ljestvica</button>
   </div>
-  <div id="homeSide">
-    <!-- Ljestvica of the day chosen in the strip, one level at a time; under it your places of the last 7 days. -->
-    <h3 class="rhead">Ljestvica<small id="ranksDate" aria-live="polite"></small></h3>
-    <div id="ranksLv" class="seg">
-      <button><span data-stairs="0"></span>Lagano</button>
-      <button><span data-stairs="1"></span>Srednje</button>
-      <button><span data-stairs="2"></span>Teško</button>
-    </div>
-    <div id="ranks"><small id="ranksCount"></small><ol id="ranksList" class="lblist"></ol></div>
-    <div id="week">
-      <h4>Zadnjih 7 dana · tvoja mjesta<small id="weekLv"></small></h4>
-      <div id="weekDays"></div>
-      <p id="weekSum"><span></span><span></span></p>
-    </div>
-    <div class="links"><button id="manualBtn">Upiši ručno</button><button id="aboutBtn">O aplikaciji</button></div>
+</section>
+
+<!-- Ljestvica of the day chosen in the menu, one level at a time; under it your places of the last 7 days. -->
+<section id="lead" hidden>
+  <header class="bar">
+    <button id="leadBack"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Sudoku</button>
+  </header>
+  <h1>Ljestvica <small id="ranksDate" aria-live="polite"></small></h1>
+  <div id="ranksLv" class="seg">
+    <button><span data-stairs="0"></span>Lagano</button>
+    <button><span data-stairs="1"></span>Srednje</button>
+    <button><span data-stairs="2"></span>Teško</button>
   </div>
-  <div class="dock">
-    <b class="dtitle">Sudoku s papira</b>
-    <p id="loading">Učitavam OpenCV…</p>
-    <input type="file" id="file" accept="image/*" disabled>
-    <label for="file" class="btn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="9" cy="9" r="1.6"/><path d="M20 15l-5-5-9 10"/></svg>Iz galerije</label>
-    <button id="liveBtn" disabled><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Skeniraj</button>
+  <div id="ranks"><small id="ranksCount"></small><ol id="ranksList" class="lblist"></ol></div>
+  <div id="week">
+    <h4>Zadnjih 7 dana · tvoja mjesta<small id="weekLv"></small></h4>
+    <div id="weekDays"></div>
+    <p id="weekSum"><span></span><span></span></p>
   </div>
 </section>
 
