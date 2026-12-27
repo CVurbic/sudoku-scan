@@ -92,8 +92,10 @@
 :root[data-theme="mnoc"] { --ground: #141c1a; --surface: #1b2523; --text: #e8f2ee; --muted: #9fb5ad; --hue: #9fe3c8;
   --area: #1f2e2a; --peer: #1f2e2a; --focus: #5a3d30; --same: #3f2f28; --printed: #273431; --line: #2a3835; --box: #c6dbd3; --primary: #ffc6a8; --on-primary: #2a1a12; }
 [hidden] { display: none !important; }
-* { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; touch-action: manipulation;   /* no double-tap zoom (iPhone): quick taps stay taps; pinch still zooms */
+/* touch-action: no double-tap zoom (iPhone), pinch still zooms. On every element: Safari does not count on html's, and a scroller starts afresh. */
+* { box-sizing: border-box; touch-action: manipulation; }
+input[type="range"] { touch-action: pan-y; }   /* the browser's own: a sideways drag is the slider's */
+html { -webkit-text-size-adjust: 100%;
   background: var(--ground); }
 body { margin: 0 auto; max-width: 520px; min-height: 100dvh; display: flex; flex-direction: column; gap: var(--gap);
   padding: env(safe-area-inset-top) max(var(--gutter), env(safe-area-inset-right)) 0 max(var(--gutter), env(safe-area-inset-left));
@@ -255,7 +257,7 @@ span.hrow { display: flex; align-items: center; }   /* a row that opens nothing 
 #lead h1 { margin: -4px 0 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
 #lead h1 small { color: var(--muted); font-size: 16px; font-weight: 500; letter-spacing: 0; }
 /* its sheets: ⋯, Nova igra, Skeniraj */
-.msheet .sheet { touch-action: auto; }
+.msheet .sheet { touch-action: manipulation; }
 .msheet h2 { margin: 8px 12px 12px; font-size: 18px; }
 .msheet .sheet > button, .msheet .btn { justify-content: flex-start; gap: 14px; min-height: 52px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: var(--text); font-weight: 500; }
 .msheet .sheet > button:disabled, #file:disabled + label[for="file"].btn { background: transparent; color: var(--muted); }

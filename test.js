@@ -48,6 +48,10 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await ios.close();
   console.log('install: button on the offer, Chrome prompt, then gone; iPhone instructions');
 
+  // Quick taps must not zoom on an iPhone: no element left at touch-action auto, no field under 16px (Safari zooms in on those; #xwLv: Križaljke are off).
+  assert.deepStrictEqual(await page.evaluate(() => [[...document.querySelectorAll('body, body *')].filter(e => getComputedStyle(e).touchAction === 'auto').map(e => e.id || e.tagName),
+    [...document.querySelectorAll('input:not([type=checkbox], [type=range], [type=file], [readonly]), select:not(#xwLv), textarea')].filter(e => parseFloat(getComputedStyle(e).fontSize) < 16).map(e => e.id)]), [[], []], 'zoom: none on a double tap or a focused field');
+
   // 0-keys. A computer keyboard: the cursor steps onto printed cells, wraps over the edge, stays after a digit;
   //         nothing happens under the veil, behind a dialog or off the board.
   await page.evaluate(g => { clearBoard(); const d = [...g].map(Number); task = { givens: d, solution: solve(d)[0] }; showTask(); go('game'); }, PRINTED);
