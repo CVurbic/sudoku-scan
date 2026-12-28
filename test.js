@@ -1934,6 +1934,27 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   for (const o of players) await o.ctx.close();
   console.log('duel: invite link, code, watch, notes, picked digit, clear board, compare, hundredths, lobby, countdown, race, reload, winner, logs, rematch, quit');
   }
+  // Refresh stays put: the screens that used to fall back to Igre or to today, a solved board, a sudoku being typed in.
+  {
+  const r = await cam.newPage();
+  await r.goto('http://localhost:8768/');
+  const where = () => r.evaluate(() => [view, view === 'menu' ? dayOn : '', view === 'game' ? inputs.map(x => x.value || 0).join('') : ''].join());
+  const stays = async (name, f) => {
+    await r.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+    await r.reload();
+    await r.evaluate(f);
+    const was = await where();
+    await r.reload();
+    assert.strictEqual(await where(), was, 'refresh: ' + name);
+  };
+  await stays('an older day in the menu', () => { go('menu'); $('dayStrip').children[10].click(); });
+  await stays('Ljestvica', () => { go('menu'); $('ranksBtn').click(); });
+  await stays('Izazovi', () => { go('menu'); $('duelBtn').click(); });
+  await stays('a solved game', () => { startGame(makeDaily('rx', 0), 0); task.values = task.solution.join(''); task.solvedAt = Date.now(); restore(task); showTask(); saveState(); });
+  await stays('a sudoku being typed in', () => { $('manualBtn').click(); inputs[0].value = '5'; inputs[0].className = 'given'; });
+  await r.close();
+  console.log('refresh: older day, Ljestvica, Izazovi, solved board and a typed-in draft stay');
+  }
   await cam.close(); fs.unlinkSync(mjpeg); server.close();
   console.log('ALL OK');
 })().catch(e => { console.error(e.message); process.exit(1); });

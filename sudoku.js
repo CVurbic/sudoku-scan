@@ -617,7 +617,8 @@ function showHistory() {
 
 // The menu: a card per level for the dailies of one day (dayOn: today, or one of the last two weeks, from ⋯),
 // one button that says what comes next for the card in the middle (cardLvl), and an unfinished other game ("Nastavi").
-let dayOn = null;   // set on the first menu (dayKey is defined further down)
+let dayOn = null;   // set on the first menu (dayKey is defined further down); another day than today survives a reload
+try { dayOn = sessionStorage.sudokuDayOn || null; } catch {}
 const STRIP = 14;
 let cardLvl = 0, cardsOf = '';   // cardsOf: the day and what is solved; when that changes, the next level comes to the middle
 // A day's three levels as small squares: filled solved on the day, outlined solved later.
@@ -629,6 +630,7 @@ function dayMarks(date, done = dailyDone(), late = dailyLate()) {
 }
 function showMenu() {
   if (!dayOn || dayOn > dayKey()) dayOn = dayKey();
+  try { sessionStorage.sudokuDayOn = dayOn === dayKey() ? '' : dayOn; } catch {}
   const shown = readDay(dayOn), done = dailyDone(), late = dailyLate(), strip = $('dayStrip');
   strip.replaceChildren(...Array.from({ length: STRIP }, (_, k) => {
     const d = new Date(), b = document.createElement('button');

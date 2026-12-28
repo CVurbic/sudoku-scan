@@ -580,14 +580,28 @@
 <script src="analiza.js"></script>
 <script src="sync.js"></script>   <!-- the signed-in progress on the server (after app.js: the tokens) -->
 <script>
-// The saved game, now that everything it needs exists, as it was left. Back where the user was: the
-// sudoku only if they were in it (or nowhere yet) and it is unfinished (today's daily paused, behind its
-// card); Tango's board, Igre, Povijest or the sudoku menu as left; else Igre.
+// The saved game, now that everything it needs exists, as it was left. Back where the user was, solved
+// boards too (with nothing remembered yet: an unfinished sudoku, else Igre); today's daily under its veil.
+// A sudoku still being typed in or checked has no task to save: it waits out a reload in sessionStorage.
+addEventListener('pagehide', () => { try {
+  view === 'game' && !task ? sessionStorage.sudokuDraft = JSON.stringify({ cells: inputs.map(x => [x.value, x.className]), probs: lastProbs?.map(p => p && Array.from(p)), printed: lastPrinted })
+    : sessionStorage.removeItem('sudokuDraft');
+} catch {} });
 loadSaved();
 let wasIn = null;
 try { wasIn = localStorage.sudokuView; } catch {}
 if (!openShared()) {   // a shared link wins
-  if ((wasIn === 'game' || !wasIn) && task && celebrated !== task.solution.join('')) {
+  let draft = null;
+  try { draft = JSON.parse(sessionStorage.sudokuDraft || 'null'); } catch {}
+  if (wasIn === 'game' && draft) {
+    clearBoard();
+    draft.cells.forEach(([v, c], i) => { inputs[i].value = v; inputs[i].className = c; });
+    lastProbs = draft.probs ?? null;
+    lastPrinted = draft.printed ?? lastPrinted;
+    showTask();
+    markConflicts();
+    go('game');
+  } else if (task && (wasIn === 'game' || !wasIn && celebrated !== task.solution.join(''))) {
     go('game');
     if (task.daily && !daily.solvedAt) openDaily(task.level, task.daily);
   } else if (wasIn === 'tango') localStorage.tangoOn === 'game' ? tangoGame() : openTango(+localStorage.tangoOn?.slice(5) || 0);
@@ -596,7 +610,7 @@ if (!openShared()) {   // a shared link wins
   else if (wasIn === 'pas') localStorage.pasOn === 'game' ? pasGame() : openPas();
   else if (wasIn === 'mj') localStorage.mjOn === 'game' ? mjGame() : openMj();
   else if (!XW_OFF && wasIn === 'xwplay' && xwGet('xwGames')[localStorage.xwOn]) xwOpen(localStorage.xwOn);
-  else go(['menu', 'drill', 'tmenu', 'past', ...XW_OFF ? [] : ['xw']].includes(wasIn) ? wasIn : 'games');
+  else go(['menu', 'lead', 'drill', 'tmenu', 'past', 'duel', ...XW_OFF ? [] : ['xw']].includes(wasIn) ? wasIn : 'games');
   duelResume();   // a duel in this tab: back to it
 }
 </script>
