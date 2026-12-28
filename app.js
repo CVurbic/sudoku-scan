@@ -767,3 +767,5 @@ setInterval(() => {
     { duration: 200, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
 }, 1000);
 addEventListener('pointerdown', () => $('nudge').hidden = true, true);   // any tap puts it away
+// No pinch zoom on the sudoku screen (iPhone: two thumbs typing zoom the page). Safari-only event; a page already zoomed may still pinch back out.
+addEventListener('gesturestart', e => { if (!$('game').hidden && visualViewport.scale <= 1.01) e.preventDefault(); });
