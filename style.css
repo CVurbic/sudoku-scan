@@ -241,6 +241,25 @@ span.hrow { display: flex; align-items: center; }   /* a row that opens nothing 
 .face .nm small { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .face .stairs i, .th .stairs i { background: color-mix(in srgb, var(--text) 20%, transparent); } .face .stairs i.f, .th .stairs i.f { background: var(--text); }
 .lcard .mb { border-radius: 6px; transition: opacity .2s ease-out; }
+/* The stamp (sudoku.js stamps): your place, inked on the board. Sized from the board (cqw). */
+.pic { position: relative; display: block; container-type: inline-size; }
+.pic.has .mb { opacity: .55; }
+.stamp { position: absolute; inset: 0; display: grid; place-items: center; width: 62cqw; height: 62cqw; margin: auto; font-variant-numeric: tabular-nums; rotate: -11deg; }
+.stamp > * { grid-area: 1 / 1; }
+.stamp.t1 { color: light-dark(#8a6200, #ffe9a3); } .stamp.t2 { color: light-dark(#5b6571, #e4e9ee); } .stamp.t3 { color: light-dark(#8a4f24, #f6cfab); } .stamp.t4 { color: var(--hue); } .stamp.late { color: var(--muted); }
+.stamp.wait { opacity: 0; }
+.stamp .paper { width: 100%; height: 100%; border-radius: 50%; background: color-mix(in srgb, var(--surface) 90%, transparent); box-shadow: 0 6px 18px rgb(0 0 0 / .2); }
+.stamp svg { width: 100%; height: 100%; }
+.stamp circle { fill: none; stroke: currentColor; }
+.stamp text { fill: currentColor; font-size: 9.5px; font-weight: 700; letter-spacing: .14em; }
+.stamp .txt { display: grid; justify-items: center; line-height: 1; }
+.stamp .txt b { font-size: 21cqw; font-weight: 700; letter-spacing: -.04em; }
+.stamp.late .txt b { font-size: 16cqw; }
+.stamp .txt small { margin-top: 2px; font-size: 5.6cqw; font-weight: 700; }
+.stamp.empty { rotate: none; border: 3px dashed color-mix(in srgb, var(--text) 45%, transparent); border-radius: 50%; background: color-mix(in srgb, var(--surface) 88%, transparent); color: var(--muted); }
+.gap { position: absolute; left: 6px; right: 6px; bottom: 6px; padding: 8px 10px; border-radius: 10px; background: var(--text); color: var(--surface); font-size: 14px; font-weight: 600; text-align: center;
+  opacity: 0; transform: translateY(8px); transition: opacity .18s cubic-bezier(.23, 1, .32, 1), transform .18s cubic-bezier(.23, 1, .32, 1); pointer-events: none; }
+.gap.on { opacity: 1; transform: none; }
 .lcard[aria-busy="true"] .mb { opacity: .35; }
 .dots { display: flex; justify-content: center; margin: -6px 0; }
 .dots button { width: 44px; min-height: 44px; padding: 0; border: 0; background: none; }

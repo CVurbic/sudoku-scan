@@ -504,6 +504,12 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   assert.deepStrictEqual(podium, [['2.', 'p2', '2. od 6 danas', 'Q2 ispada s postolja', 3, '0'], ['1.', 'p1', '1. od 6 danas', 'Q0 pada s trona', 3, '1']], 'climb: the podium');
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
   await page.click('#solvedMenu');
+  // The stamp on each card: your place where solved (Lagano), else how many solved it; a tap on it says the gap and stays.
+  await page.waitForFunction(() => homeDays.querySelectorAll('.stamp').length === 3);
+  assert.deepStrictEqual(await page.evaluate(() => [...homeDays.children].map(c => c.querySelector('.stamp .txt').textContent)), ['7.od 7', '?1 riješilo', '?nitko još'], 'stamps: place, solved by');
+  assert.deepStrictEqual(await page.evaluate(() => { toCard(0, true); const c = homeDays.children[0]; c.querySelector('.stamp').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    return [view, c.querySelector('.gap').classList.contains('on'), /^\+\d+:\d\d za: P0$/.test(c.querySelector('.gap').textContent), JSON.parse(localStorage.sudokuStamps)[`${dayKey()}/0`]]; }),
+    ['menu', true, true, 7], 'stamps: tap says the gap, seen once');
   // The menu's Ljestvica: the strip's day, one level: top eight + you (marked where your own record says so),
   // medals on the podium; another level; yesterday from the strip. Under it, your places on the last 7 days.
   const ranks = () => page.evaluate(async () => { await showRanks();

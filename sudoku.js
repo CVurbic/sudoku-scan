@@ -661,9 +661,12 @@ function showMenu() {
     nm.append(stairs(i), Object.assign(document.createElement('b'), { textContent: name }),
       Object.assign(document.createElement('small'), { textContent: st?.solvedAt ? `${lt ? '↺' : '✓'} ${clock(st.elapsed)}` : st?.elapsed ? clock(st.elapsed) : 'novo' }));
     // squares, not digits: the digits show with the clock running (Kreni)
-    face.append(nm, st ? miniGrid({ givens: st.givens, done: st.values }, st.solvedAt) : miniGrid({ givens: dayLayout(dayOn, i) ?? sampleGrid(i) }));
+    const pic = document.createElement('span');
+    pic.className = 'pic';
+    pic.append(st ? miniGrid({ givens: st.givens, done: st.values }, st.solvedAt) : miniGrid({ givens: dayLayout(dayOn, i) ?? sampleGrid(i) }));
+    face.append(nm, pic);
     b.append(face);
-    b.onclick = () => i === cardLvl ? openCard() : toCard(i);
+    b.onclick = e => i !== cardLvl ? toCard(i) : e.target.closest('.stamp:not(.empty)') ? stampGap(b) : openCard();
     return b;
   }));
   $('menuDots').replaceChildren(...DAILY.map(([name], i) => {
@@ -672,6 +675,7 @@ function showMenu() {
     return b;
   }));
   toCard(cardLvl, true);
+  stamps();
   const key = task && !task.duel && !(task.daily && task.daily === dayOn) && celebrated !== task.solution.join('') ? task.solution.join('') : null;   // on the shown day's card already, or solved (or "Riješi sve"): nothing to go on with
   $('homeResume').hidden = !key;
   if (key) {
@@ -700,6 +704,84 @@ function setCard(i, still) {
   const text = next < 0 ? dayOn === dayKey() ? `Nova igra, ${low(i)}` : 'Današnji sudoku' : st?.solvedAt ? `Dalje na ${low(next)}` : st?.elapsed ? 'Nastavi' : `Igraj ${low(i)}`;
   $('cardGo').onclick = next < 0 ? dayOn === dayKey() ? () => newRandom(i, $('cardGo')) : () => { dayOn = dayKey(); showMenu(); } : st?.solvedAt ? () => toCard(next) : openCard;
   fadeText(t, text, still);
+  stampPlay();
+}
+
+// The stamp on a card's board: your place among the day's times at that level ("(3.)" solved later: where
+// you would have been), how many solved it where you have not. No network, no stamp.
+const stampRows = {};   // day → the three levels' rows, so a revisit stamps at once
+async function stamps() {
+  const day = dayOn, draw = () => requestAnimationFrame(() => { if (day === dayOn && stampRows[day]) stampDraw(day); });
+  draw();
+  await lbFlush();
+  const rows = await Promise.all(DAILY.map((_, l) => lb(`select=name,ms&day=eq.${day}&level=eq.${l}&order=ms&limit=1000`).then(r => r.ok ? r.json() : Promise.reject()))).catch(() => null);
+  if (!rows || JSON.stringify(rows) === JSON.stringify(stampRows[day]) && $('homeDays').querySelector('.stamp')) return;   // the same, and on the cards already
+  stampRows[day] = rows;
+  draw();
+}
+function stampDraw(day) {
+  const done = dailyDone(), late = dailyLate(), name = lbName(), seen = stampSeen();
+  [...$('homeDays').children].forEach((card, l) => {
+    const pic = card.querySelector('.pic'), mine = done[`${day}/${l}`], lt = !mine && late[`${day}/${l}`], x = mine || lt, all = stampRows[day][l];
+    pic.querySelectorAll('.stamp, .gap').forEach(e => e.remove());
+    pic.classList.toggle('has', !!x);
+    const s = document.createElement('span'), txt = document.createElement('span'), num = document.createElement('b'), of = document.createElement('small');
+    s.className = 'stamp';
+    txt.className = 'txt';
+    txt.append(num, of);
+    if (!x) {
+      s.classList.add('empty');
+      num.textContent = '?';
+      of.textContent = all.length ? `${all.length} riješilo` : 'nitko još';
+      s.append(txt);
+      return pic.append(s);
+    }
+    const i = mine ? all.findIndex(r => r.name === name && r.ms === x.ms) : -1, others = all.filter((_, k) => k !== i),
+      place = others.filter(r => r.ms < x.ms).length + 1, date = new Date(day + 'T12:00').toLocaleDateString('hr', { day: 'numeric', month: 'numeric' }),
+      ring = `${lt ? 'NAKNADNO' : DAILY[l][0].toUpperCase()} · ${date} · `, top = others[0], gap = document.createElement('span');
+    s.classList.add(lt ? 'late' : 't' + Math.min(place, 4));
+    num.textContent = lt ? `(${place}.)` : place + '.';
+    of.textContent = `od ${others.length + 1}`;
+    gap.className = 'gap';
+    gap.textContent = !top ? 'Zasad jedini' : place === 1 ? `${clock(top.ms - x.ms)} ispred: ${top.name}` : `+${clock(x.ms - top.ms)} za: ${top.name}`;
+    s.innerHTML = `<span class="paper"></span><svg viewBox="0 0 100 100" aria-hidden="true"><defs><path id="ring${l}" d="M12 50a38 38 0 1 1 76 0a38 38 0 1 1-76 0"/></defs><circle cx="50" cy="50" r="48" stroke-width="3"/><circle cx="50" cy="50" r="31" stroke-width="1.2"/><text><textPath href="#ring${l}" textLength="236">${ring}${ring}</textPath></text></svg>`;
+    s.append(txt);
+    pic.append(s, gap);
+    // the landing: a new result, or your place changed since you last saw it
+    const was = seen[`${day}/${l}`];
+    if (!lt && was !== place) Object.assign(s.dataset, { key: `${day}/${l}`, place, ...was && { was } });
+    if (s.dataset.place) was ? num.textContent = was + '.' : s.classList.add('wait');
+  });
+  stampPlay();
+}
+const stampSeen = () => { try { return JSON.parse(localStorage.sudokuStamps || '{}'); } catch { return {}; } };
+// Only on a card you can see (the phone: the one in the middle); once, then it just stands there.
+function stampPlay() {
+  if ($('menu').hidden) return;
+  [...$('homeDays').children].forEach((card, i) => {
+    const s = card.querySelector('.stamp[data-place]');
+    if (!s || cardsScroll() && i !== cardLvl) return;
+    const { key, place, was } = s.dataset, num = s.querySelector('b'), out = 'cubic-bezier(.23, 1, .32, 1)';
+    delete s.dataset.place;
+    s.classList.remove('wait');
+    try { localStorage.sudokuStamps = JSON.stringify({ ...stampSeen(), [key]: +place }); } catch {}
+    if (reduced()) { num.textContent = place + '.'; return s.animate([{ opacity: 0 }, {}], 200); }
+    if (!was) {   // slammed down, the card gives under it
+      s.animate([{ transform: 'scale(2.1) rotate(-6deg)', opacity: 0 }, { opacity: 1, offset: .5 }, { transform: 'none', opacity: 1 }], { duration: 260, delay: 250, easing: 'cubic-bezier(.77, 0, .175, 1)', fill: 'backwards' });
+      return card.firstChild.animate([{ scale: 1 }, { scale: .965 }, { scale: 1 }], { duration: 260, delay: 490, easing: out });
+    }
+    setTimeout(() => num.animate([{}, { transform: 'translateY(-40%)', opacity: 0 }], { duration: 150, easing: out }).finished.then(() => {
+      num.textContent = place + '.';
+      num.animate([{ transform: 'translateY(40%)', opacity: 0 }, {}], { duration: 220, easing: out });
+      s.animate([{ translate: '0' }, { translate: '-6px' }, { translate: '5px' }, { translate: '-3px' }, { translate: '0' }], 300);
+    }), 350);
+  });
+}
+// A tap on the stamp: how far from the first (or how far ahead).
+function stampGap(card) {
+  const g = card.querySelector('.gap');
+  clearTimeout(g.t);
+  if (g.classList.toggle('on')) g.t = setTimeout(() => g.classList.remove('on'), 2500);
 }
 function fadeText(t, text, still) {
   if (t.textContent === text) return;
