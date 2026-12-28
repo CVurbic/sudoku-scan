@@ -1587,6 +1587,16 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   assert.deepStrictEqual(await q.evaluate(() => calls.find(c => c[1] === 'rpc/befriend')?.[2]), { other: U(1), my_name: 'a', other_name: 'Chris' }, 'izazov po računu: the link made friends');
   await q.evaluate(() => go('games'));
   await q.waitForSelector('#inbox .go', { visible: true });
+  assert.deepStrictEqual(await q.evaluate(() => [...document.querySelectorAll('[data-new]')].map(e => e.hidden || e.textContent).join()), '1,1,1,1', 'izazov po računu: the number on every way there');
+  // Two or more on Igre stack up: the front one works, a tap on the stack unfolds it, Escape folds it.
+  const stack = () => q.evaluate(() => [$('inbox').classList.contains('open'), [...$('inbox').querySelectorAll('li[data-k]')].map(li => +li.inert).join()]);
+  await q.evaluate(() => { window.was = inboxRows; inboxRows = [...was, { ...was[0], id: 'two' }]; inboxShow(); });
+  assert.deepStrictEqual(await stack(), [false, '0,1'], 'hrpa: folded');
+  await q.evaluate(() => document.querySelector('#inbox li[data-k] .who').click());
+  assert.deepStrictEqual(await stack(), [true, '0,0'], 'hrpa: unfolded');
+  await q.keyboard.press('Escape');
+  assert.deepStrictEqual(await stack(), [false, '0,1'], 'hrpa: folded again');
+  await q.evaluate(() => { inboxRows = was; inboxShow(); });
   await q.evaluate(() => document.querySelector('#inbox .go').click());
   await q.waitForFunction(() => view === 'duel' && duelPhase === 'lobby');
   await q.click('#dGo');
@@ -1651,7 +1661,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   const faces = () => p.evaluate(() => [...dCards.children].map(b => [b.querySelector('strong').textContent, b.querySelector('.dline').textContent]));
   await new Promise(r => setTimeout(r, 1200));   // the digit has rolled over
   assert.deepStrictEqual([await faces(), await p.evaluate(() => [duelLvl, dSub.textContent, dGo.textContent])],
-    [[['vs', 'Još niste igrali'], ['1:1', '2 novaPogledaj rezultate'], ['vs', 'Čeka odgovor']], [1, 'Marko, ukupno 1 : 1', 'Revanš']], 'izazovi: opens on the news, a score per level');
+    [[['vs', 'Novovrijeme 1:40'], ['1:1', '2 novaPogledaj rezultate'], ['vs', 'Čeka odgovor']], [1, 'Marko, ukupno 1 : 1', 'Revanš']], 'izazovi: opens on the news, a score per level');
   assert.ok(await p.evaluate(() => calls.filter(c => c[0] === 'PATCH' && c[2].seen).length) >= 2, 'izazovi: seen, both');
   assert.match(await p.evaluate(() => dInbox.innerText), /Marko te izaziva\s+Lagano/, 'izazovi: one to play, there too');
   await p.click('#dCards [aria-current="true"]');

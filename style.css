@@ -1354,7 +1354,7 @@ canvas { max-width: 100%; }
 @media (min-width: 800px) { .dvs .dav { width: 56px; height: 56px; font-size: 22px; } .dvs strong { font-size: 28px; line-height: 56px; } }   /* --cw is a share there */
 .dg { position: relative; display: inline-block; } .dg i { display: block; font-style: normal; } .dg i:first-child:not(:last-child) { position: absolute; inset: 0; }
 .dline { display: flex; align-items: center; justify-content: center; gap: 6px; height: 28px; margin-top: 12px; overflow: hidden; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.dtag { padding: 2px 8px; border-radius: 7px; background: var(--primary); color: var(--on-primary); font-size: 13px; font-weight: 700; }
+.dtag { padding: 2px 8px; border-radius: 7px; background: var(--expert); color: var(--ground); font-size: 13px; font-weight: 700; }
 #dKod { display: block; margin-top: 4px; padding: 10px; border-radius: 12px; background: var(--surface); font-size: 26px; letter-spacing: .24em; text-align: center; text-indent: .24em; user-select: all; }
 /* who: a circle for each friend and one for someone new */
 #dWho { position: relative; display: flex; flex: none; gap: 6px; justify-content: safe center; margin: 0 calc(-1 * var(--gutter)); padding: 0 var(--gutter); overflow-x: auto; scrollbar-width: none; }
@@ -1362,7 +1362,7 @@ canvas { max-width: 100%; }
 #dWho .n { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #dWho .dav { width: 44px; height: 44px; font-size: 16px; }
 #dWho [aria-pressed="true"] { color: var(--text); } #dWho [aria-pressed="true"] .dav { outline: 2px solid var(--text); outline-offset: 2px; }
-.bdg { position: absolute; top: 0; right: 8px; display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--primary); color: var(--on-primary); font-size: 12px; font-weight: 700; box-shadow: 0 0 0 2px var(--ground); }
+.bdg { position: absolute; top: 0; right: 8px; display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--expert); color: var(--ground); font-size: 12px; font-weight: 700; box-shadow: 0 0 0 2px var(--ground); }
 /* Izazov po usernameu: the field, its suggestions; on a phone, while typing, the field goes up (the keyboard covers the rest). */
 #dFind { position: relative; z-index: 2; flex: none; width: 100%; max-width: 440px; margin: 0 auto; }
 .ufld { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 4px 0 16px; border-radius: 12px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); transition: box-shadow .14s ease; }
@@ -1575,10 +1575,42 @@ canvas { max-width: 100%; }
 #aClose { width: 100%; min-height: 48px; }
 
 /* Challenges by account (duel.js): what came in, on top of Igre; the friends' dialog from the solved card. */
-#inbox, #frList { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+#frList { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+/* The stack on Igre (stackShow): every card --h tall, so it can be placed by its number --i. */
+#inbox { --h: 76px; --out: cubic-bezier(.23, 1, .32, 1); position: relative; z-index: 2; flex: none; height: var(--h); margin: 0; padding: 0; list-style: none; }
 #inbox[hidden] { display: none; }
+#inbox.many { height: calc(var(--h) + 18px); cursor: pointer; }
+#inbox.open { z-index: 9; height: calc(var(--n) * (var(--h) + 8px) + 48px); cursor: default; }
+#inbox li[data-k] { position: absolute; inset: 0 0 auto; z-index: calc(var(--n) - var(--i)); box-sizing: border-box; height: var(--h); overflow: hidden;
+  transform: translateY(calc(min(var(--i), 2) * 9px)) scale(calc(1 - min(var(--i), 2) * .05)); transform-origin: 50% 100%; transition: transform .22s var(--out), opacity .18s var(--out); }
+#inbox li[data-k] > * { transition: opacity .15s var(--out); }
+#inbox li[data-k]:nth-child(n+4) { opacity: 0; }
+#inbox li[inert] > * { opacity: 0; }
+#inbox.open li[data-k] { opacity: 1; transform: translateY(calc(var(--i) * (var(--h) + 8px))); transition-duration: .3s, .2s; }
+#inbox small { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+#inbox b { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+@starting-style { #inbox li[data-k] { opacity: 0; transform: translateY(-12px); } }
+#inbox.now li { transition: none; }
+#stackMore { position: absolute; z-index: calc(var(--n) + 1); top: -18px; right: -14px; }
+#inbox #stackMore button { display: grid; place-items: center; width: 44px; min-height: 44px; padding: 0; border: 0; background: none; font-size: 13px; font-weight: 700; color: var(--ground); isolation: isolate; }
+#stackMore button::before { content: ""; position: absolute; z-index: -1; width: 24px; height: 24px; border-radius: 12px; background: var(--expert); }
+#stackFold { position: absolute; bottom: 0; left: 50%; z-index: 1; translate: -50% 0; }
+#inbox #stackFold button { border-radius: 99px; background: var(--surface); box-shadow: 0 4px 16px rgb(0 0 0 / .2); }
+#inbox:not(.many) :is(#stackMore, #stackFold), #inbox.open #stackMore, #inbox:not(.open) #stackFold { display: none; }
+@media (hover: none) { #inbox.open::before { content: ""; position: fixed; inset: 0; background: rgb(0 0 0 / .45); } }
+@media (min-width: 1100px) { #games #inbox { position: absolute; top: 16px; right: 24px; width: 380px; } #games:has(#inbox:not([hidden])) .bar { right: 428px; } }
+@media (prefers-reduced-motion: reduce) { #inbox li[data-k] { transition-property: opacity; } }
+/* New challenges, a red number wherever the way to them goes. */
+.nbdg { display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--expert); color: var(--ground); font-size: 13px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.nbdg[hidden] { display: none; }
+.tile, #duelBtn { position: relative; }
+.tile > .nbdg { position: absolute; top: 6px; right: 6px; min-width: 28px; height: 28px; border-radius: 14px; font-size: 15px; box-shadow: 0 0 0 3px var(--ground); }
+#duelBtn > .nbdg { position: absolute; top: 0; left: calc(50% + 4px); box-shadow: 0 0 0 2px var(--ground); }
+.gart > .nbdg { position: absolute; z-index: 1; top: 12px; left: 12px; }
+#rail .nbdg { margin-left: auto; } #rail .nbdg:not([hidden]) + small { margin-left: 0; }
+body.railmini #rail .nbdg { position: absolute; top: 0; right: 2px; min-width: 18px; height: 18px; font-size: 11px; }
 #inbox li, #frList li, #dInbox li { display: flex; align-items: center; gap: 12px; }
-#inbox li { padding: 12px; border-radius: 14px; background: var(--surface); box-shadow: 0 0 0 2px var(--hue) inset; }
+#inbox li[data-k] { padding: 8px 8px 8px 12px; border-radius: 16px; background: var(--surface); box-shadow: 0 0 0 1px var(--line), 0 6px 18px rgb(0 0 0 / .18); }
 #inbox .dav, #frList .dav { background: var(--hard); } #dInbox .dav { background: var(--surface); color: var(--text); }
 #inbox .who, #frList .who, #dInbox .who { display: flex; flex: 1; flex-direction: column; min-width: 0; line-height: 1.3; }
 #dInbox small { font-size: 13px; }

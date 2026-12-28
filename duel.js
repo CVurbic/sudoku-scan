@@ -348,7 +348,8 @@ function duelNew() {
   const me = authGet()?.id, played = friends.map(f => [f, duelGames({ id: f.friend_id, name: f.name })])
     .sort((a, b) => (b[1][0]?.at || 0) - (a[1][0]?.at || 0) || a[0].name.localeCompare(b[0].name, 'hr'));
   const news = inboxRows.filter(r => r.from_id === me && friends.some(f => f.friend_id === r.to_id));
-  if (palAuto && news.length) { palSel = news[0].to_id; duelLvl = news[0].level; palAuto = false; }
+  const theirs = inboxRows.filter(r => r.from_id !== me && friends.some(f => f.friend_id === r.from_id));   // to play
+  if (palAuto && (news.length || theirs.length)) { palSel = news[0]?.to_id ?? theirs[0].from_id; duelLvl = (news[0] ?? theirs[0]).level; palAuto = false; }
   palCur = palSel === '' || friends.some(f => f.friend_id === palSel) ? palSel : played[0]?.[0].friend_id ?? '';
   const seen = news.filter(r => r.to_id === palCur);
   if (seen.length) {
@@ -360,7 +361,7 @@ function duelNew() {
   const [f, games] = played.find(([f]) => f.friend_id === palCur) ?? [null, []], waits = f => news.filter(r => r.to_id === f.friend_id && r.to_id !== palCur).length;
   if (palCur) found = '';
   $('dFind').style.visibility = palCur ? 'hidden' : '';   // the button stays where it is
-  const sig = JSON.stringify([found, palCur, played.map(([f]) => [f.friend_id, f.name, palOnline(f), waits(f)]), games.map(e => [e.id, e.ms, e.foeMs]), fresh.map(r => r.id), sentRows.map(r => r.id)]);
+  const sig = JSON.stringify([found, palCur, played.map(([f]) => [f.friend_id, f.name, palOnline(f), waits(f)]), games.map(e => [e.id, e.ms, e.foeMs]), fresh.map(r => r.id), sentRows.map(r => r.id), theirs.map(r => r.id)]);
   if (sig === palsSig) return;   // a list redrawn under the finger would eat the tap
   palsSig = sig;
   if (racing?.matches('.face')) stopRace();   // one in the games' sheet goes on
@@ -368,9 +369,10 @@ function duelNew() {
   $('dHead').textContent = 'Izazovi';
   $('dSub').textContent = found ? `${found}: ${foundWaits() ? 'čeka odgovor' : 'još niste igrali'}` : !f ? 'Isti sudoku, tko će brže?' : games.length ? `${f.name}, ukupno ${all.join(' : ')}` : `${f.name}: još niste igrali`;
   $('dCards').replaceChildren(...[0, 1, 2].map(l => {
-    const b = cel('button', { className: 'lcard' }), list = games.filter(e => e.level === l), last = list[0], got = fresh.filter(r => r.to_id === palCur && r.level === l), back = got.filter(r => r.reply_ms > 0);
+    const b = cel('button', { className: 'lcard' }), list = games.filter(e => e.level === l), last = list[0], ask = theirs.find(r => r.from_id === palCur && r.level === l), got = fresh.filter(r => r.to_id === palCur && r.level === l), back = got.filter(r => r.reply_ms > 0);
     const line = found ? [foundWaits() ? 'Čeka odgovor' : 'Još niste igrali'] : !f ? ['Pošalji link ili kod'] : back.length > 1 ? [duelTag(`${back.length} ${back.length % 10 > 1 && back.length % 10 < 5 && (back.length < 11 || back.length > 14) ? 'nova' : 'novih'}`), 'Pogledaj rezultate']
       : back.length ? [duelTag('Novo'), duelLine(last)] : got.length ? [duelTag('Novo'), 'Izazov odbijen']
+      : ask ? [duelTag('Novo'), `vrijeme ${clock(ask.ms)}`]
       : last ? [duelLine(last)] : [sentRows.some(r => r.to_id === palCur && r.level === l) ? 'Čeka odgovor' : 'Još niste igrali'];
     b.append(duelFace({ level: l, me: { name: 'Ti', won: last && duelWon(last) > 0 }, foe: f ? { name: f.name, on: palOnline(f), won: last && duelWon(last) < 0 } : found ? { name: found } : { name: 'Netko novi', neu: true },
       mid: last ? duelScore(tally(list), tally(list.filter(e => !back.some(r => e.id === 'ch-' + r.id)))) : 'vs', line, race: last }));
@@ -381,14 +383,14 @@ function duelNew() {
   const left = $('dWho').scrollLeft;
   $('dWho').hidden = !friends.length;
   $('dWho').replaceChildren(...[...played.map(([f]) => f), null].map(f => {
-    const b = cel('button', { ariaPressed: String((f?.friend_id ?? '') === palCur) }), n = f && waits(f);
+    const b = cel('button', { ariaPressed: String((f?.friend_id ?? '') === palCur) }), asks = theirs.filter(r => r.from_id === f?.friend_id), n = f && waits(f) + asks.length;
     b.append(duelAv(f ? { name: f.name, on: palOnline(f) } : { neu: true }), cel('span', { className: 'n', textContent: f?.name ?? 'Novi' }));
-    if (n) b.append(cel('span', { className: 'bdg', textContent: n, ariaLabel: `Novih rezultata: ${n}` }));
+    if (n) b.append(cel('span', { className: 'bdg', textContent: n, ariaLabel: `Novo: ${n}` }));
     b.onclick = () => {
       palSel = f?.friend_id ?? '';
       palAuto = false;
       found = $('dQ').value = '';
-      if (n) duelLvl = news.find(r => r.to_id === palSel).level;
+      if (n) duelLvl = (news.find(r => r.to_id === palSel) ?? asks[0]).level;
       duelNew();
     };
     return b;
@@ -763,7 +765,7 @@ function inboxShow() {
       x.disabled = true;
       const res = await social(`challenges?id=eq.${r.id}`, { method: 'PATCH', body: JSON.stringify(mine ? { seen: true } : { reply_ms: -1 }) });
       if (!res?.ok) { x.disabled = false; return say('Nije uspjelo. Pokušaj ponovno.'); }
-      inboxRows = inboxRows.filter(o => o !== r);
+      inboxRows = inboxRows.filter(o => o.id !== r.id);   // the row on screen may be older than the list
       inboxShow();
     };
     if (mine) return r.reply_ms < 0 ? cardRow(name, `${name}: izazov odbijen`, LEVELS[r.level]?.[1] || '', x)
@@ -774,13 +776,48 @@ function inboxShow() {
       if (sols.length !== 1) return say('Ovaj izazov nije ispravan.');
       duelGhost(g, sols[0], String(r.steps), name, r.id, r.from_id);
     };
-    return li(r.level, cardRow(name, `${name} te izaziva`, `${LEVELS[r.level]?.[1] || ''} · vrijeme za pobijediti ${clock(r.ms)}`, go, x));
+    return li(r.level, cardRow(name, `${name} te izaziva`, `${LEVELS[r.level]?.[1] || ''} · za pobijediti ${clock(r.ms)}`, go, x));
   })];
-  $('inbox').hidden = !inboxRows.length && !invites.length;
-  $('inbox').replaceChildren(...list(inboxRows));
+  stackShow(list(inboxRows), [...invites.map(i => 'i' + i.code), ...inboxRows.map(r => r.id + ':' + r.reply_ms)]);
   $('dInbox').replaceChildren(...list(incoming));   // the duel screen: only what I can play
+  for (const el of document.querySelectorAll('[data-new]')) Object.assign(el, { hidden: !incoming.length, textContent: incoming.length, ariaLabel: `Novih izazova: ${incoming.length}` });
   $('dInbox').hidden = duelPhase !== 'new' || !$('dInbox').children.length;
 }
+// Igre's inbox is a stack: one in front, the others' edges under it. A mouse over it (or a tap, the number, a
+// keyboard's focus) unfolds it. A card that stays keeps its element, so the others slide into a gap.
+function stackShow(cards, keys) {
+  const ul = $('inbox'), old = new Map([...ul.querySelectorAll('li[data-k]')].map(li => [li.dataset.k, li]));
+  cards = cards.map((li, i) => { li.dataset.k = keys[i]; return old.get(keys[i]) ?? li; });
+  for (const li of [...ul.children]) if (li.dataset.k && !cards.includes(li)) li.remove();
+  cards.forEach((li, i) => { li.style.setProperty('--i', i); if (ul.children[i] !== li) ul.insertBefore(li, ul.children[i]); });   // the DOM in the stack's order
+  ul.style.setProperty('--n', cards.length);
+  ul.hidden = !cards.length;
+  ul.classList.toggle('many', cards.length > 1);
+  $('stackMore').firstChild.textContent = cards.length;
+  stackOpen(cards.length > 1 && ul.classList.contains('open'));
+}
+// now: from the keyboard, at once.
+function stackOpen(open, now) {
+  const ul = $('inbox');
+  ul.classList.toggle('now', !!now);
+  ul.classList.toggle('open', open);
+  ul.querySelectorAll('li[data-k]').forEach((li, i) => li.inert = !open && i > 0);
+  $('stackMore').firstChild.ariaExpanded = String(open);
+}
+const stacked = () => $('inbox').classList.contains('many');
+$('inbox').onclick = e => {
+  if (!stacked()) return;
+  const b = e.target.closest('button'), open = $('inbox').classList.contains('open'), key = !e.detail;
+  if (b?.closest('#stackMore')) stackOpen(!open, key);
+  else if (b?.closest('#stackFold')) stackOpen(false, key);
+  else if (b?.classList.contains('go')) stackOpen(false);
+  else if (!b) stackOpen(!open || !!e.target.closest('li'));   // a card opens it; the dimmed ground folds it
+};
+$('inbox').onpointerenter = $('inbox').onpointerleave = e => { if (e.pointerType === 'mouse' && stacked()) stackOpen(e.type === 'pointerenter'); };
+$('inbox').addEventListener('focusin', e => { if (stacked() && e.target.matches(':focus-visible') && !e.target.closest('#stackMore')) stackOpen(true, true); });
+addEventListener('click', e => { if (!e.composedPath().includes($('inbox'))) stackOpen(false); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && $('inbox').classList.contains('open')) stackOpen(false, true); });
+
 // The solved card's "Izazovi prijatelja": this sudoku with my solve's recording, to a friend's account or as a link.
 function challengeLink() {
   const me = authGet()?.id;
