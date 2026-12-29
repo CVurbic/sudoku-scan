@@ -96,10 +96,10 @@
 <dialog id="analysis" aria-labelledby="aTitle">
   <div class="ahead"><h2 id="aTitle">Kako si riješio</h2><b id="aTime"></b></div>
   <p id="aSum"></p>
-  <div id="aGrid" class="dboard" role="img"></div>
+  <div class="awrap"><div id="aGrid" class="dboard" role="img"></div><svg id="aLines" viewBox="0 0 90 90" aria-hidden="true"></svg></div>
   <div class="atl"><span id="aMarks"></span><input type="range" id="aRange" min="0" value="0" aria-label="Potez"></div>
   <div class="anav"><button id="aPrev">‹ Prethodni</button><button id="aNext">Sljedeći ›</button></div>
-  <div class="abox" aria-live="polite"><b id="aHead"></b><p id="aWhy"></p></div>
+  <div class="abox"><b id="aHead"></b><p id="aWhy" aria-live="polite"></p><div id="aPlayer" hidden><button id="aPlay"></button><span id="aSteps"></span></div></div>
   <button id="aClose">Zatvori</button>
 </dialog>
 <dialog id="about" aria-labelledby="aboutTitle">

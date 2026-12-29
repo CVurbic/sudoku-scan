@@ -1532,7 +1532,23 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
     return [c.classList.contains('n'), c.textContent === String(task.solution[b[5]]), aWhy.textContent.includes('Bilješke u tom polju: ' + task.solution[b[1]] + '.')]; }),
     [true, true, true], 'analiza: the notes as they were');
   await p.click('#aNext');
-  assert.deepStrictEqual(await shown(), ['Zastoj', 'Stajao si', 1], 'analiza: the long stop');
+  // The long stop plays: nothing filled in at first, the digit on the last step; pause holds, a dash jumps.
+  const played = () => p.evaluate(() => [aHead.textContent.split(' ')[0], aPlayer.hidden, aSteps.children.length > 1, aPlay.textContent, aGrid.querySelectorAll('.win').length]);
+  assert.deepStrictEqual(await played(), ['Zastoj', false, true, '❚❚ Pauza', 0], 'analiza: the long stop plays');
+  await p.click('#aPlay');
+  assert.strictEqual((await played())[3], '▶ Dalje', 'analiza: paused');
+  await p.click('#aSteps button:last-child');
+  assert.deepStrictEqual([...(await played()).slice(3), await p.evaluate(() => aWhy.textContent.includes('Tu ide ' + aGrid.querySelector('.win').textContent))], ['↻ Ponovi', 1, true], 'analiza: its last step');
+  // Every single, on real boards: each crossed cell is one of the unit's empty ones, and only the target stays.
+  assert.ok(await p.evaluate(() => {
+    const g = task.givens.slice();
+    for (let h; g.some(d => !d) && (h = hint(g)); g[h.cell] = h.digit) {
+      const f = stallSteps(h, g);
+      if (h.tech === TECH.hidden && f.flatMap(x => x.out || []).sort().join() !== [...h.crossed].sort().join()) return false;
+      if (h.tech === TECH.naked && f.flatMap(x => x.src || []).length !== 8) return false;
+    }
+    return true;
+  }), 'analiza: the steps cover what rules out');
   await p.evaluate(() => { aRange.value = aRange.max; aRange.oninput(); });
   assert.deepStrictEqual(await p.evaluate(() => [aWhy.textContent, [...aGrid.children].map(e => e.textContent).join('') === task.solution.join(''), aNext.disabled]), ['Riješeno.', true, true], 'analiza: the end');
   // Izazov: the same sudoku from the link, the sender's recording in the other lane.
