@@ -68,7 +68,8 @@
 * { box-sizing: border-box; touch-action: manipulation; }
 input[type="range"] { touch-action: pan-y; }   /* the browser's own: a sideways drag is the slider's */
 html { -webkit-text-size-adjust: 100%; background: var(--ground); }
-body { margin: 0 auto; max-width: 520px; min-height: 100dvh; display: flex; flex-direction: column; gap: var(--gap);
+/* svh, never dvh: after a reload the installed app on Android keeps dvh (vh, lvh) 56px too tall, room for a browser bar it does not have. */
+body { margin: 0 auto; max-width: 520px; min-height: 100svh; display: flex; flex-direction: column; gap: var(--gap);
   padding: env(safe-area-inset-top) max(var(--gutter), env(safe-area-inset-right)) 0 max(var(--gutter), env(safe-area-inset-left));
   color: var(--text); font: 400 16px/1.45 var(--font); -webkit-tap-highlight-color: transparent; }
 
@@ -295,7 +296,7 @@ span.hrow { display: flex; align-items: center; }   /* a row that opens nothing 
 @keyframes mfine { 0%, 60% { color: var(--negative); } }
 @keyframes mpen { 0% { opacity: 0; transform: translateY(-4px); } 15%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 #mb { --g: 2px; display: grid; grid-template-columns: repeat(var(--w), minmax(0, 1fr)); gap: var(--g); padding: var(--g); border-radius: 12px; background: var(--line);
-  width: min(100%, calc((100dvh - 230px) * var(--w) / var(--h))); margin: 0 auto; flex: none; container-type: inline-size;
+  width: min(100%, calc((100svh - 230px) * var(--w) / var(--h))); margin: 0 auto; flex: none; container-type: inline-size;
   touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #mb > i { position: relative; display: grid; place-items: center; aspect-ratio: 1; border-radius: 4px; background: var(--surface); font: normal 700 calc(100cqi / var(--w) * .5) / 1 var(--font); font-variant-numeric: tabular-nums; }
 #mb > i.u { cursor: pointer; background: color-mix(in srgb, var(--control) 70%, var(--raised)); box-shadow: inset 0 -3px 0 rgb(0 0 0 / .12), inset 0 1px 0 rgb(255 255 255 / .35); transition: transform 120ms cubic-bezier(.23, 1, .32, 1); }
@@ -564,7 +565,7 @@ button:disabled, #file:disabled + label[for="file"].btn { background: var(--rais
 
 /* Očisti's menu (clearShow): grows out of the button, leaves faster than it came; from the keyboard at once. */
 #tools { z-index: 4; }
-#clearMenu { position: absolute; right: 0; z-index: 6; width: min(280px, 100%); padding: 6px; border-radius: 16px; background: var(--surface); color: var(--text);
+#clearMenu { position: absolute; right: 0; bottom: 0; z-index: 6; width: min(280px, 100%); padding: 6px; border-radius: 16px; background: var(--surface); color: var(--text);
   box-shadow: 0 0 0 1px var(--line), 0 16px 40px rgb(0 0 0 / .28); transform-origin: calc(100% - var(--at, 40px)) 100%;
   transition: opacity .2s cubic-bezier(.23, 1, .32, 1), transform .2s cubic-bezier(.23, 1, .32, 1), visibility 0s; }
 #clearMenu.below { display: flex; flex-direction: column-reverse; transform-origin: calc(100% - var(--at, 40px)) 0; }
@@ -725,7 +726,7 @@ canvas { max-width: 100%; }
 #keys kbd.down .i { transform: rotate(-90deg); }
 
 @media (min-width: 880px) {
-  :root { --col: min(600px, calc(100dvh - 56px), calc(100vw - 440px)); }   /* the board's (and the cards') column; 48px gap, then 340px; fits 880px */
+  :root { --col: min(600px, calc(100svh - 56px), calc(100vw - 440px)); }   /* the board's (and the cards') column; 48px gap, then 340px; fits 880px */
   body { max-width: none; }
   #game { display: grid; justify-content: center; align-content: start; column-gap: 48px; row-gap: var(--gap); padding-bottom: 32px;
     grid-template-columns: var(--col) 340px; }
@@ -751,7 +752,7 @@ canvas { max-width: 100%; }
   #mino { display: grid; max-width: none; justify-content: center; align-content: start; column-gap: 48px; padding: 24px 0 32px;
     grid-template-columns: auto 340px; grid-template-rows: repeat(3, auto) 1fr; }
   /* not --col's 600px: a board laid on its side (mino.js mLay) takes the width the screen has */
-  #mb { grid-area: 1 / 1 / -1; align-self: start; width: min(1000px, calc(100vw - 480px), calc((100dvh - 56px) * var(--w) / var(--h))); }
+  #mb { grid-area: 1 / 1 / -1; align-self: start; width: min(1000px, calc(100vw - 480px), calc((100svh - 56px) * var(--w) / var(--h))); }
   #mino > :not(#mb) { grid-column: 2; }
   #mino .controls { grid-area: auto / 2; }
   #minoNew { grid-template-columns: 1fr; }
@@ -778,7 +779,7 @@ canvas { max-width: 100%; }
   body:has(#game:not([hidden])) #toast.on { transform: none; }
 }
 @media (min-width: 1100px) {
-  :root { --col: min(600px, calc(100dvh - 56px), calc(100vw - 480px)); }
+  :root { --col: min(600px, calc(100svh - 56px), calc(100vw - 480px)); }
   /* Križaljke: the question on top, your topics and Popularno side by side */
   #xw { max-width: 1080px; padding-bottom: 40px; }
   #xwHero { padding: 28px; }
@@ -793,11 +794,11 @@ canvas { max-width: 100%; }
   #xwplay { max-width: 1320px; padding-bottom: 24px; }
   #xwClue, #xwKb { display: none; }
   #xwBoard { display: grid; grid-template-columns: minmax(200px, 1fr) auto minmax(200px, 1fr); gap: 32px; align-items: start; }
-  #xg { --cell: min(58px, calc((100dvh - var(--xtop, 170px)) / var(--r)), calc((100vw - 560px) / var(--c))); width: calc(var(--cell) * var(--c)); }
+  #xg { --cell: min(58px, calc((100svh - var(--xtop, 170px)) / var(--r)), calc((100vw - 560px) / var(--c))); width: calc(var(--cell) * var(--c)); }
   #xg .l { font-size: calc(var(--cell) * .48); }
   #xg .l.two { font-size: calc(var(--cell) * .34); }
   #xg sup { left: 3px; top: 1px; font-size: max(9px, calc(var(--cell) * .19)); }
-  .xwlist { display: block; max-height: calc(100dvh - 150px); overflow-y: auto; scrollbar-width: thin; }
+  .xwlist { display: block; max-height: calc(100svh - 150px); overflow-y: auto; scrollbar-width: thin; }
   .xwlist h3 { position: sticky; top: 0; margin: 0; padding: 0 8px 6px; background: var(--ground); color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
   .xwlist ol { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 1px; font-size: 14px; line-height: 1.35; }
   .xwlist li { display: flex; gap: 8px; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
@@ -1020,8 +1021,8 @@ canvas { max-width: 100%; }
 @media (pointer: coarse) and (min-width: 600px) and (min-height: 600px) and (orientation: portrait) {
   body:has(#game:not([hidden])) { max-width: none; }
   /* The number is what the screen holds besides the board; an installed app adds the status and home bars. */
-  #game { --safe: calc(env(safe-area-inset-top) + env(safe-area-inset-bottom)); display: flex; width: min(100%, calc(100dvh - 400px - var(--safe))); margin: 0 auto; padding: 0; }
-  #game:has(#hintBtn:not([hidden]), #padKind:not([hidden])) { width: min(100%, calc(100dvh - 516px - var(--safe))); }   /* a third row */
+  #game { --safe: calc(env(safe-area-inset-top) + env(safe-area-inset-bottom)); display: flex; width: min(100%, calc(100svh - 400px - var(--safe))); margin: 0 auto; padding: 0; }
+  #game:has(#hintBtn:not([hidden]), #padKind:not([hidden])) { width: min(100%, calc(100svh - 516px - var(--safe))); }   /* a third row */
   #game .controls { position: relative; display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin: 8px 0 0; }
   #game #tools, #game #pad { display: contents; }
   /* a game on: Očisti makes a seventh column, not a row off the board */
@@ -1041,7 +1042,7 @@ canvas { max-width: 100%; }
 }
 /* On its side: the board as tall as the screen, the tools and a 3×3 pad at the thumb's height. */
 @media (pointer: coarse) and (min-width: 880px) and (min-height: 600px) and (orientation: landscape) {
-  body:has(#game:not([hidden])) { --col: min(calc(100dvh - 32px), calc(100vw - 480px)); }
+  body:has(#game:not([hidden])) { --col: min(calc(100svh - 32px), calc(100vw - 480px)); }
   #game { grid-template-rows: auto 1fr auto; grid-template-areas: "board head" "board ." "board controls"; padding: 16px 0; }
   #game #board { grid-row: 1 / -1; }
   #game #tools button { min-height: 76px; }
@@ -1206,7 +1207,7 @@ canvas { max-width: 100%; }
 #dList .t b, #dList .t small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #dList .t small { color: var(--muted); }
 #dList .n { font-variant-numeric: tabular-nums; }
-#race { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 12px; background: var(--surface); }
+#race { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; border-radius: 12px; background: var(--surface); }
 #race .lane { display: grid; grid-template-columns: 1fr 64px; gap: 10px; align-items: center; }
 #race .road { position: relative; height: 30px; margin-right: 34px; border-bottom: 2px dashed var(--line); }
 #race .road::after { content: ""; position: absolute; top: 3px; bottom: 3px; right: -34px; width: 6px; background: repeating-linear-gradient(var(--box) 0 5px, transparent 5px 10px); }
@@ -1221,7 +1222,7 @@ canvas { max-width: 100%; }
   #race { grid-area: race; }
 }
 @media (pointer: coarse) and (min-width: 600px) and (min-height: 600px) and (orientation: portrait) {
-  #game:has(#race:not([hidden])) { width: min(100%, calc(100dvh - 500px - var(--safe))); }
+  #game:has(#race:not([hidden])) { width: min(100%, calc(100svh - 500px - var(--safe))); }
 }
 
 /* Vježbaj tehnike: the page (a drawing, a name and the look of each), the row of techniques in a game. */
@@ -1258,7 +1259,7 @@ canvas { max-width: 100%; }
 }
 @media (max-width: 879px) and (max-height: 700px) { #game:has(#techs:not([hidden])) #diff { display: none; } }
 @media (pointer: coarse) and (min-width: 600px) and (min-height: 600px) and (orientation: portrait) {
-  #game:has(#techs:not([hidden])) { width: min(100%, calc(100dvh - 560px - var(--safe))); }
+  #game:has(#techs:not([hidden])) { width: min(100%, calc(100svh - 560px - var(--safe))); }
 }
 @media (min-width: 880px) {
   .dgroup { grid-template-columns: 1fr 1fr; }
@@ -1451,7 +1452,7 @@ body:is([data-view="games"], [data-view="past"]) { max-width: none; }
   #top { gap: 0; padding-top: 6px; } #top > button { position: relative; padding: 0; } #top .t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } #top .nbdg { position: absolute; top: 3px; right: 0; } #themes { left: 0; width: auto; }
   #hmain { padding: 0 0 12px; } .hhead { margin-bottom: 16px; font-size: 15px; } .hhead h1 { font-size: 32px; }
   #hcards, #hcards.solo { display: block; } #rank { display: none; }
-  #games { --w: clamp(150px, min(100vw - 126px, 100dvh - 516px), 300px); }
+  #games { --w: clamp(150px, min(100vw - 126px, 100svh - 516px), 300px); }
   #homeDays { position: relative; display: flex; gap: 12px; margin: 0 calc(-1 * var(--gutter)); padding: 0 calc(50% - var(--w) / 2); overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; } #homeDays::-webkit-scrollbar { display: none; }
   .lc { flex: 0 0 var(--w); scroll-snap-align: center; } .lc.on, .lc:not(.on):has(.pick:hover) { box-shadow: none; }
   #menuDots { display: flex; justify-content: center; min-height: 32px; } #menuDots button { width: 44px; min-height: 32px; padding: 0; border: 0; background: none; }
@@ -1467,7 +1468,7 @@ body:is([data-view="games"], [data-view="past"]) { max-width: none; }
 }
 @media (max-width: 640px) and (max-height: 700px) {   /* a small phone */
   #top { padding-top: 0; } .hhead { margin-bottom: 8px; font-size: 13px; } .hhead h1 { font-size: 26px; } .lc { padding: 10px; } .lc .nm { margin-bottom: 6px; } .lc .nm b { font-size: 17px; }
-  #games { --w: clamp(140px, 100dvh - 434px, 260px); } .hbar { gap: 8px; } .hmore button { padding: 0 3px; font-size: 12px; letter-spacing: -.01em; } .stamp small { font-size: 11px; }
+  #games { --w: clamp(140px, 100svh - 434px, 260px); } .hbar { gap: 8px; } .hmore button { padding: 0 3px; font-size: 12px; letter-spacing: -.01em; } .stamp small { font-size: 11px; }
 }
 /* a tablet upright: three cards in a row, Ljestvica under them; the title stays put from game to game */
 @media (min-width: 641px) and (max-width: 900px) {

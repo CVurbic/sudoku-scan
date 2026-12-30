@@ -1864,6 +1864,9 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   const open = async () => { await B.click('#clearBtn'); await wait(250); };
   const tap = async k => { await B.click(`#clearMenu [data-clear="${k}"]`); await wait(400); };
   await B.evaluate(() => { const k = inputs.findIndex((x, i) => !x.value && !task.givens[i]); noting = true; pick(k); setCell(1); setCell(9); noting = false; pick(null); });
+  await B.setViewport({ width: 360, height: 730 });
+  assert.ok(await B.evaluate(() => clearMenu.hidden && document.documentElement.scrollHeight <= innerHeight), 'duel on a 360×730 phone: no scroll, the closed Očisti menu included');
+  await B.setViewport({ width: 390, height: 844 });
   await open();
   assert.deepStrictEqual(await B.evaluate(() => [...clearMenu.children].map(x => x.innerText.replace(/\s+/g, ' '))),
     ['Sve brojevi i bilješke', 'Brojevi 5 brojeva, bilješke ostaju', 'Bilješke 2 bilješke, brojevi ostaju'], 'očisti: the menu');
