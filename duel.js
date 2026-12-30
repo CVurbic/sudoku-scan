@@ -144,7 +144,7 @@ function duelLog() {
   try {
     const all = JSON.parse(localStorage.duelLog || '{}'), id = `${duel.duel}-${duel.round}`;
     // u: their account; givens, mine, his: the sudoku and both recordings (ghostSteps), for the race
-    all[id] = { at: duel.start, level: duel.level, foe: duelFoeName(), ms: duel.ms, foeMs: foeMs ?? all[id]?.foeMs ?? null, u: duel.foe?.u ?? all[id]?.u,
+    all[id] = { at: duel.start, help: duel.ghost?.help || undefined, level: duel.level, foe: duelFoeName(), ms: duel.ms, foeMs: foeMs ?? all[id]?.foeMs ?? null, u: duel.foe?.u ?? all[id]?.u,
       givens: duel.givens.join(''), mine: duel.ms ? ghostSteps(duel.givens, duel.log ?? []) : null, his: duelFoe()?.steps || all[id]?.his || null };
     localStorage.duelLog = JSON.stringify(all);
   } catch {}

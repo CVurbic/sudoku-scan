@@ -113,6 +113,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   assert.strictEqual(await sel_(), null, 'keys: nothing off the board');
   await page.evaluate(() => { clearBoard(); go('game'); });
   await page.setViewport({ width: 1280, height: 800 });
+  await page.waitForFunction(() => getComputedStyle(keys).display !== 'none', { timeout: 3000 }).catch(() => {});   // the refit comes with the resize, a frame later
   assert.deepStrictEqual(await page.evaluate(() => [keysNotes.hidden, keysUndo.hidden, getComputedStyle(keys).display]), [true, true, 'block'], 'keys: the sheet, without notes and undo before a task');
   await page.setViewport({ width: 800, height: 600 });
   console.log('keys: arrows, digits, notes, Ctrl+Z, Esc; not under the veil, a dialog or off the board');
@@ -2077,6 +2078,29 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
     return [solved.scrollHeight > solved.clientHeight, r.bottom <= d.bottom, Math.abs(k.left + k.right - d.left - d.right) < 2]; }), [true, true, true], 's24: the card\'s buttons in sight, the tick in the middle');
   await p.browserContext().close();
   console.log('s24: cells in place, pause, message, older day, challenges, long name, solved card');
+  }
+  {   // Rekordi i statistika (stats.js): signed out nothing, signed in my numbers and the friends' best dailies.
+  const c = await cam.createBrowserContext(), p = await c.newPage(), errors = [];
+  p.on('pageerror', e => errors.push(e.message));
+  await p.setViewport({ width: 390, height: 780 });
+  await p.goto('http://localhost:8768/');
+  assert.strictEqual(await p.evaluate(() => { go('stats'); return view; }), 'games', 'stats: not without signing in');
+  const got = await p.evaluate(async () => {
+    const day = back => { const d = new Date(); d.setDate(d.getDate() - back); return dayKey(d); };
+    localStorage.sudokuAuth = JSON.stringify({ id: 'me', email: 'ti@primjer.hr', access: 'x', refresh: 'x', exp: Date.now() + 36e5 });
+    localStorage.sudokuDailyDone = JSON.stringify({ [day(3) + '/1']: { ms: 300000 }, [day(2) + '/1']: { ms: 250000 }, [day(0) + '/1']: { ms: 239000 } });
+    localStorage.duelLog = JSON.stringify({ a: { at: 1, level: 1, foe: 'Ana', ms: 100000, foeMs: 90000, help: true }, b: { at: 2, level: 1, foe: 'Ana', ms: 260000, foeMs: 270000 } });
+    social = async path => ({ ok: true, json: async () => path.startsWith('friends') ? [{ friend_id: 'a', name: 'Aleksandra-Marija Kovačević-Horvatinčić' }]
+      : [{ user_id: 'a', level: 1, ms: 224000 }] });
+    go('stats');
+    await new Promise(r => setTimeout(r, 100));
+    return { cards: [...stCards.children].map(c => c.querySelector('b').textContent), score: stScore.textContent, place: stPlace.textContent,
+      line: recordsLine(await friendRecords()), wide: document.documentElement.scrollWidth - innerWidth };
+  });
+  assert.deepStrictEqual(got, { cards: ['4', '3:59', '4:22', '2'], score: '1 : 1', place: '2. od 2', line: 'Srednje: fali ti 15\u00a0s', wide: 0 }, 'stats: the numbers');
+  assert.deepStrictEqual(errors, [], 'stats: no page errors');
+  await c.close();
+  console.log('stats: signed in only, counts, records among friends, no sideways scroll');
   }
   await cam.close(); fs.unlinkSync(mjpeg); server.close();
   console.log('ALL OK');

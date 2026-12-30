@@ -30,7 +30,7 @@ const loading = t => { $('loading').textContent = t; $('loading').hidden = !t; }
 // The screens: Igre (home.js) and Povijest under the header, and each game's own. Going between them
 // animates nothing and keeps everything: a game stays on its board. Remembered, so a reload (or the app
 // opened again) comes back where the user was.
-const VIEWS = ['games', 'past', 'lead', 'drill', 'game', 'tango', 'nit', 'mino', 'pas', 'mj', 'xw', 'xwplay', 'duel'];
+const VIEWS = ['games', 'past', 'lead', 'drill', 'game', 'tango', 'nit', 'mino', 'pas', 'mj', 'xw', 'xwplay', 'duel', 'stats'];
 let view = 'games';
 function go(v) {
   if (armed) arm(0);
@@ -42,7 +42,7 @@ function go(v) {
   themesOpen(false);
   $('tabPast').ariaCurrent = v === 'past' ? 'page' : null;
   say('');   // a message belongs to the screen it was said on
-  ({ games: showGames, past: showPast, lead: showRanks, drill: showDrill, game: placeBubble, tango: drawTango, nit: drawNit, mino: drawMino, pas: drawPas, mj: drawMj, xw: showXw, xwplay: drawXw, duel: duelEnter })[v]();
+  ({ games: showGames, past: showPast, lead: showRanks, drill: showDrill, game: placeBubble, tango: drawTango, nit: drawNit, mino: drawMino, pas: drawPas, mj: drawMj, xw: showXw, xwplay: drawXw, duel: duelEnter, stats: showStats })[v]();
 }
 
 // Stairs: the sign of a level everywhere, 1, 2 or 3 bars in green, yellow, orange (Lagano, Srednje, Teško).
@@ -240,7 +240,7 @@ function showAcct() {
   $('acctSync').lastChild.textContent = !t ? 'Još nije spremljeno' : min < 1 ? 'Spremljeno upravo' : `Spremljeno prije ${min} min`;
   $('acctFine').textContent = a ? 'Odjava ne briše ništa s ovog uređaja.' : 'Bez prijave sve ostaje samo na ovom uređaju.';
 }
-$('acctBar').onclick = () => { showAcct(); $('acct').showModal(); };
+$('acctBar').onclick = () => { showAcct(); $('acct').showModal(); window.statsRow?.(); };   // stats.js
 $('acct').onclick = e => { if (e.target === $('acct')) $('acct').close(); };   // the backdrop (the content sits in a div)
 $('acctGoogle').onclick = signIn;
 $('acctOut').onclick = () => { signOut(); $('acct').close(); say('Odjavljen si. Sve odigrano ostaje na ovom uređaju.'); };
