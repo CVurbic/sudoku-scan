@@ -357,6 +357,15 @@ $('candsBtn').onclick = () => {
   markConflicts();
 };
 
+// ⋯ → 3D izgled: off, the board and keys are flat (data-flat, set before the first paint in index.html). Kept on this device, as the theme.
+const showFlat = () => { $('flatBtn').ariaPressed = String(!document.documentElement.hasAttribute('data-flat')); };
+$('flatBtn').onclick = () => {
+  const flat = document.documentElement.toggleAttribute('data-flat');
+  showFlat();
+  try { localStorage.sudokuFlat = flat ? '1' : '0'; } catch {}
+};
+showFlat();
+
 // The explanation off (⋯ → Objašnjenje u oblačiću): no bubble at all, Savjet only marks the board. Remembered.
 const setQuiet = q => {
   $('explainBox').classList.toggle('quiet', q);

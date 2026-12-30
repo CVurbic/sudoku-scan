@@ -12,11 +12,11 @@
 <script>
 // Before the first paint, so no flash of another theme: the colour (data-theme), Auto / Dan / Noć (data-when) and what that is now (data-n).
 function paintTheme(theme, when) {
-  Object.assign(document.documentElement.dataset, { theme, when, n: when === 'auto' ? matchMedia('(prefers-color-scheme: dark)').matches ? 'noc' : 'dan' : when });
+  Object.assign(document.documentElement.dataset, { theme, when, n: theme === 'bordo' ? 'noc' : when === 'auto' ? matchMedia('(prefers-color-scheme: dark)').matches ? 'noc' : 'dan' : when });
 }
 {
   let t = '', w = '';
-  try { t = localStorage.theme || ''; w = localStorage.themeWhen || ''; } catch {}
+  try { t = localStorage.theme || ''; w = localStorage.themeWhen || ''; document.documentElement.toggleAttribute('data-flat', localStorage.sudokuFlat === '1'); } catch {}
   // no themeWhen: a theme picked before 30. 12. 2026, one of ten
   w ? paintTheme(t, w) : paintTheme(...{ '': ['pijesak', 'auto'], light: ['pijesak', 'dan'], dark: ['pijesak', 'noc'], lnoc: ['lavanda', 'noc'], mnoc: ['menta', 'noc'] }[t] || [t, 'dan']);
 }
@@ -172,6 +172,7 @@ function paintTheme(theme, when) {
     <p id="themeName">Tema</p>
     <div id="themePick" role="group" aria-labelledby="themeName"></div>   <!-- filled by app.js, as the header's panel -->
     <hr>
+    <button id="flatBtn" aria-pressed="true">3D izgled<span class="tgl"></span></button>
     <button id="explainBtn" aria-pressed="true">Objašnjenje u oblačiću<span class="tgl"></span></button>
     <button id="candsBtn">Upiši sve bilješke</button>
     <button id="paperBtn" disabled>Provjeri papir kamerom</button>

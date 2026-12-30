@@ -60,7 +60,7 @@ document.querySelectorAll('[data-stairs]').forEach(el => el.replaceWith(stairs(+
 // The theme: a colour and a time of day (style.css; index.html's paintTheme sets both before the first paint). Tema in the
 // header opens a panel, ⋯ in a game has the same choice. It applies at once and the panel stays, to try them out.
 const THEMES = [['pijesak', 'Pijesak', '#d1cabd', '#322d25'], ['menta', 'Menta', '#a8d7c4', '#13352a'], ['lavanda', 'Lavanda', '#cbc5ec', '#2e2943'], ['nebo', 'Nebo', '#b4ccef', '#1f2e44'],
-  ['breskva', 'Breskva', '#ebbfb0', '#41261c'], ['bombon', 'Bombon', '#dfbedd', '#3a2639'], ['ruza', 'Ruža', '#ebbcc7', '#41242c']];   // [data-theme, name, its ground by day and by night]
+  ['breskva', 'Breskva', '#ebbfb0', '#41261c'], ['bombon', 'Bombon', '#dfbedd', '#3a2639'], ['ruza', 'Ruža', '#ebbcc7', '#41242c'], ['bordo', 'Bordo', '#7e4b4b', '#240f10']];   // Bordo: night only, Auto / Dan / Noć rest   // [data-theme, name, its ground by day and by night]
 const half = ([, , day, night]) => `linear-gradient(135deg, ${day} 50%, ${night} 50%)`;
 for (const box of [$('themes'), $('themePick')]) {
   const when = Object.assign(document.createElement('div'), { className: 'seg' }), cols = Object.assign(document.createElement('div'), { className: 'cols' });
@@ -79,7 +79,7 @@ for (const box of [$('themes'), $('themePick')]) {
 function showTheme() {
   const { theme, when } = document.documentElement.dataset, t = THEMES.find(x => x[0] === theme) || THEMES[0];
   $('themeBar').firstElementChild.style.background = half(t);
-  for (const b of document.querySelectorAll('#themes button, #themePick button')) b.ariaPressed = String(b.dataset.t ? b.dataset.t === t[0] : b.dataset.w === when);
+  for (const b of document.querySelectorAll('#themes button, #themePick button')) b.ariaPressed = String(b.dataset.t ? b.dataset.t === t[0] : b.dataset.w === when), b.disabled = !b.dataset.t && t[0] === 'bordo';
   document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--ground').trim();   // the browser's bar
 }
 function setTheme({ t, w }) {

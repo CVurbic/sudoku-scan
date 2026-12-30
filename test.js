@@ -142,6 +142,10 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await page.evaluate(() => more.showModal()); await new Promise(r => setTimeout(r, 300));
   await page.click('#themePick [data-t="lavanda"]'); await page.click('#themePick [data-w="noc"]');
   assert.deepStrictEqual([await theme(), await page.evaluate(() => more.open)], ['lavanda,noc,noc,rgb(46, 41, 67),#2e2943', true], 'theme: ⋯ → Tema');
+  await page.click('#themePick [data-t="bordo"]');
+  await phone('light');
+  assert.deepStrictEqual([await theme(), await page.$$eval('#themePick .seg button:disabled', b => b.length)], ['bordo,noc,noc,rgb(36, 15, 16),#240f10', 3], 'theme: Bordo is always night');
+  await phone('dark');
   // a theme picked before there was a night of each: the same look or the nearest
   for (const [old, now] of [['', 'pijesak,auto'], ['light', 'pijesak,dan'], ['dark', 'pijesak,noc'], ['nebo', 'nebo,dan'], ['lnoc', 'lavanda,noc'], ['mnoc', 'menta,noc']]) {
     await page.evaluate(o => { delete localStorage.themeWhen; localStorage.theme = o; }, old);
@@ -161,7 +165,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await phone('light');
   await page.reload();
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);   // no ripple before the cards: the tests read them at once (the ripple has its own test below)
-  console.log('theme: 7 colours × Auto, Dan, Noć, from the header and ⋯, kept, old choices carried over, contrast');
+  console.log('theme: 8 colours × Auto, Dan, Noć, from the header and ⋯, kept, old choices carried over, contrast');
 
   // 0b. Share: ⋯ → Podijeli gives a link (?s=) to this very sudoku; opened elsewhere (no history) it is a
   //     game with help; the address drops ?s; a broken link says so.
@@ -1437,6 +1441,15 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await lp.click('#hintBtn');
   assert.strictEqual(await lp.evaluate(() => getComputedStyle(explainBox).display), 'flex', 'the next Savjet explains again');
   await sheet();
+  // ⋯ → 3D izgled: off, no slab, tiles or keycaps, and nothing moves; remembered.
+  const look = () => lp.evaluate(() => [flatBtn.ariaPressed, ...['#grid', '#grid .given:not(.focus)', '#pad button:not([aria-pressed="true"])', '#undoBtn'].map(s => getComputedStyle(document.querySelector(s)).boxShadow !== 'none')]);
+  const spots = () => lp.evaluate(() => JSON.stringify(['#grid', '#pad', '#tools'].map(s => document.querySelector(s).getBoundingClientRect())));
+  const spots3d = await spots();
+  assert.deepStrictEqual(await look(), ['true', true, true, true, true], '3D: on by default');
+  await lp.click('#flatBtn');
+  assert.deepStrictEqual([await look(), await lp.evaluate(() => localStorage.sudokuFlat), await spots()], [['false', false, false, false, false], '1', spots3d], '3D off: flat, the layout the same');
+  await lp.click('#flatBtn');
+  assert.deepStrictEqual([await look(), await lp.evaluate(() => localStorage.sudokuFlat)], [['true', true, true, true, true], '0'], '3D back on');
   await lp.click('#explainBtn');
   assert.deepStrictEqual(await lp.evaluate(() => [getComputedStyle(explainBox).display, explainBtn.ariaPressed]), ['none', 'false'], '⋯ → Objašnjenje off: no bubble');
   await lp.click('#explainBtn');
