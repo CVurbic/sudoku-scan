@@ -180,7 +180,7 @@ const authGet = () => { try { return JSON.parse(localStorage.sudokuAuth || 'null
 const authSet = a => { try { a ? localStorage.sudokuAuth = JSON.stringify(a) : localStorage.removeItem('sudokuAuth'); } catch {} showAcct(); };
 const authApi = (path, o = {}) => fetch(AUTH + path, { ...o, headers: { apikey: LB_KEY, 'Content-Type': 'application/json', ...o.headers } });
 function signIn() {
-  const back = location.hostname === 'localhost' ? location.origin + location.pathname : 'https://cvurbic.github.io/sudoku-scan/';
+  const back = location.origin + location.pathname;
   location.href = AUTH + 'authorize?provider=google&redirect_to=' + encodeURIComponent(back);
 }
 // A fresh access token; null when signed out, offline at expiry, or the refresh was refused (then signed out).
