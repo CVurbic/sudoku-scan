@@ -50,6 +50,17 @@ try { homePick = sessionStorage.sudokuHome || null; } catch {}
 const homeGame = () => HOME.find(G => G.g === homePick) ?? HOME.find(G => G.today().some(s => !(s?.solvedAt || s?.endedAt))) ?? HOME[0];
 const homeDay = G => G.g === 'sud' ? dayOn : dayKey();   // only the sudoku has older days
 const nextGame = () => HOME.find((G, i) => homeAll[i] < G.board.length);
+// The sudoku's home has two pages: three cards (Dnevni, Nova igra, Duel), and Dnevni (the calendar and that day's cards).
+let homeCal = false, calMonth = null;   // calMonth "YYYY-MM": another month leafed to
+try { homeCal = !!sessionStorage.sudokuCal; } catch {}
+const CAL_FROM = '2026-11-01';   // the first days there were dailies to play
+const calOn = () => $('games').dataset.page === 'cal';
+function showCal(on) {
+  homeCal = on;
+  calMonth = null;
+  dayOn = dayKey();
+  drawHome();
+}
 function pickGame(g) {
   homePick = g;
   if (g !== 'sud') dayOn = dayKey();
@@ -63,7 +74,7 @@ function showGames() {
 }
 
 function drawHome() {
-  if (!dayOn || dayOn > dayKey()) dayOn = dayKey();
+  if (!dayOn || dayOn > dayKey() || !homeCal) dayOn = dayKey();
   try { sessionStorage.sudokuDayOn = dayOn === dayKey() ? '' : dayOn; } catch {}
   const G = homeGame(), sud = G.g === 'sud', day = homeDay(G), today = day === dayKey(), saved = today ? G.today() : readDay(day).levels, all = HOME.reduce((n, x) => n + x.board.length, 0);
   homeAll = HOME.map(x => x.today().filter(s => s?.solvedAt || s?.endedAt).length);
@@ -75,7 +86,11 @@ function drawHome() {
     cardLvl = going >= 0 ? going : left >= 0 ? left : homeSt.length - 1;
   }
   $('games').dataset.g = G.g;
-  $('menuTitle').textContent = G.n;
+  $('games').dataset.page = !sud ? '' : homeCal ? 'cal' : 'cards';
+  try { homeCal ? sessionStorage.sudokuCal = '1' : sessionStorage.removeItem('sudokuCal'); } catch {}
+  $('menuTitle').textContent = calOn() ? 'Dnevni' : G.n;
+  $('modeDaily').querySelector('span').textContent = 'Kalendar, ' + new Date().toLocaleDateString('hr', { day: 'numeric', month: 'numeric' });
+  $('modeDaily').querySelector('.day').textContent = new Date().getDate();
   const min = Math.ceil((new Date().setHours(24, 0, 0, 0) - Date.now()) / 60000), rest = n === all && today;
   $('menuDate').replaceChildren(rest ? el('b', '', 'Sve riješeno') : new Date(day + 'T12:00').toLocaleDateString('hr', { weekday: 'long', day: 'numeric', month: 'long' }), document.createElement('br'),
     rest ? `Nove igre za ${min >= 60 ? `${min / 60 | 0} h ` : ''}${min % 60} min` : el('b', '', today ? `Riješeno ${n} od ${all}` : 'Raniji dan'));
@@ -95,11 +110,11 @@ function drawHome() {
     const done = x.today().map(s => !!(s?.solvedAt || s?.endedAt));
     b.querySelector('.bars').replaceChildren(...x.board.map((_, l) => el('i', done[l] ? 'on' : '')));
   }
+  if (calOn()) drawCal();
   // the quiet ones; Nova igra is the main button itself once everything today is solved
   $('newBtn').hidden = n === all && today;
-  $('scanBtn').hidden = $('drillBtn').hidden = $('daysBtn').hidden = !sud;
-  drawResume(sud);
-  if (sud) drawDays();
+  $('scanBtn').hidden = $('drillBtn').hidden = !sud;
+  drawResume(sud && !homeCal);
   xwTile();
   toCard(cardLvl, true);
   homeRows();
@@ -134,7 +149,7 @@ function setCard(l) {
   const G = homeGame(), s = homeSt[l], left = homeSt.findIndex(x => !x.done), low = k => G.board.length > 1 ? ' ' + DAILY[k][0].toLowerCase() : '', next = nextGame();
   const [text, act] = !s.done ? [s.going ? `Nastavi, ${clock(s.going)}` : 'Igraj' + low(l), openCard]
     : left >= 0 ? [`Dalje:${low(left)}`, () => toCard(left)]
-    : homeDay(G) !== dayKey() ? ['Današnji sudoku', () => { dayOn = dayKey(); drawHome(); }]
+    : homeDay(G) !== dayKey() ? ['Današnji sudoku', () => { calMonth = null; dayOn = dayKey(); drawHome(); }]
     : next ? [`Dalje: ${next.n}`, () => { pickGame(next.g); drawHome(); }]
     : ['Nova igra', newGame];
   $('cardGo').firstChild.textContent = text;
@@ -195,11 +210,11 @@ function cardRows(l) {
   return { list, n: rows.length, place: faster + 1 };
 }
 const placeText = r => r.late ? `(${r.place}.)` : r.place + '.';
-const RANK_ROWS = 6;
+const RANK_ROWS = 6;   // 3 on Dnevni, in a box of one height
 function drawRank() {
-  const G = homeGame(), l = cardLvl, b = cardRows(l), failed = dayRows[`${homeDay(G)}/${G.board[l]}`] === null, box = $('rankBox');
+  const rows = calOn() ? 3 : RANK_ROWS, G = homeGame(), l = cardLvl, b = cardRows(l), failed = dayRows[`${homeDay(G)}/${G.board[l]}`] === null, box = $('rankBox');
   $('rankTitle').textContent = 'Ljestvica' + (G.board.length > 1 ? ', ' + DAILY[l][0].toLowerCase() : '');
-  $('rankAll').hidden = !b || b.list.length <= RANK_ROWS;
+  $('rankAll').hidden = !b || b.list.length <= rows;
   if (b) $('rankAll').textContent = `Svih ${b.list.length}`;
   $('ranksBtn').disabled = !b?.list.length;
   const [first] = b?.list ?? [], say = b ? first ? `${first.name}, ${lvClock(G.board[l], first.ms)}` : 'Još nitko nije riješio.' : failed ? 'Nema mreže, igrati možeš.' : 'Ljestvica se učitava…';
@@ -210,7 +225,7 @@ function drawRank() {
   }
   if (!b) { const ol = el('ol', 'wait'); ol.ariaLabel = 'Ljestvica se učitava'; ol.append(...[44, 60, 36].map(w => { const li = el('li', ''), i = el('i', ''); i.style.width = w + '%'; li.append(el('span', ''), i); return li; })); return box.replaceChildren(ol); }
   if (!first) return box.replaceChildren(el('p', '', 'Još nitko nije riješio. Budi prvi.'));
-  let show = b.list.slice(0, RANK_ROWS);
+  let show = b.list.slice(0, rows);
   const me = b.list.find(r => r.me);
   if (me && !show.includes(me)) show = [...show.slice(0, -1), me];
   const ol = el('ol', '');
@@ -269,12 +284,106 @@ $('hstrip').prepend(...HOME.map(G => {
   ico.insertAdjacentHTML('beforeend', '<span class="ok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>');
   b.append(ico, G.n, el('span', 'bars'));
   b.onclick = e => {
+    homeCal = false;
     pickGame(G.g);
     drawHome();
     if (e.detail && !reduced()) $('hcards').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });   // not from the keyboard
   };
   return b;
 }));
+// Dnevni's calendar: a tick for a day with all three solved, else a dot a level (solved, solved later, begun).
+function drawCal() {
+  const today = dayKey(), [y, m] = (calMonth ?? dayOn).split('-').map(Number), month = `${y}-${String(m).padStart(2, '0')}`;
+  const first = new Date(y, m - 1, 1), pad = (first.getDay() + 6) % 7, len = new Date(y, m, 0).getDate();
+  const done = dailyDone(), late = dailyLate(), all = dayStore(), blank = n => '<span class="e"></span>'.repeat(n);
+  const cells = Array.from({ length: len }, (_, i) => {
+    const d = new Date(y, m - 1, i + 1), date = dayKey(d);
+    const r = [0, 1, 2].map(l => done[`${date}/${l}`] ? 'f' : late[`${date}/${l}`] ? 'l' : all[date]?.[l]?.elapsed && !all[date][l].solvedAt ? 's' : '');
+    const n = r.filter(x => x === 'f' || x === 'l').length;
+    const marks = n === 3 ? '✓' : r.some(x => x) ? r.map(x => `<i class="${x}"></i>`).join('') : '';
+    return `<button class="day${n === 3 ? ' full' : ''}${date === today ? ' today' : ''}" data-day="${date}"${date > today || date < CAL_FROM ? ' disabled' : ''} aria-pressed="${date === dayOn}" aria-label="${d.toLocaleDateString('hr', { day: 'numeric', month: 'long' })}, riješeno ${n} od 3">${i + 1}<em aria-hidden="true">${marks}</em></button>`;
+  }).join('');
+  // always six weeks, so nothing under the calendar moves from month to month
+  $('cal').innerHTML = `<div class="mh"><button data-m="-1" aria-label="Prethodni mjesec"${month <= CAL_FROM.slice(0, 7) ? ' disabled' : ''}>‹</button><b>${first.toLocaleDateString('hr', { month: 'long', year: 'numeric' })}</b><button data-m="1" aria-label="Sljedeći mjesec"${month >= today.slice(0, 7) ? ' disabled' : ''}>›</button></div>
+    <div class="g">${['po', 'ut', 'sr', 'če', 'pe', 'su', 'ne'].map(x => `<span>${x}</span>`).join('')}${blank(pad)}${cells}${blank(42 - pad - len)}</div>
+    <div class="legend"><span>✓ sve riješeno</span><span><i class="f"></i> riješena razina</span><span><i class="s"></i> započeta</span><span><i class="l"></i> riješena kasnije</span></div>`;
+}
+$('cal').onclick = e => {
+  const b = e.target.closest('button');
+  if (!b || b.disabled) return;
+  const { m, day } = b.dataset;
+  if (m) {
+    const [y, was] = (calMonth ?? dayOn).split('-').map(Number);
+    calMonth = dayKey(new Date(y, was - 1 + +m, 1)).slice(0, 7);
+    drawCal();
+  } else {
+    calMonth = day.slice(0, 7);
+    dayOn = day;
+    drawHome();
+  }
+  $('cal').querySelector((m ? `[data-m="${m}"]` : `[data-day="${day}"]`) + ':not(:disabled)')?.focus({ preventScroll: true });
+};
+$('dayBack').onclick = () => showCal(false);
+
+// The three cards' pictures, in the theme's own colours.
+{
+  const grid = (x, y, w, c, fill) => { const q = w / 3; return `<g transform="translate(${x} ${y})"><rect width="${w}" height="${w}" rx="${w * .12}" fill="var(--surface)" stroke="${c}" stroke-width="3.5"/>${fill.map(i => `<rect x="${i % 3 * q + 4}" y="${(i / 3 | 0) * q + 4}" width="${q - 8}" height="${q - 8}" rx="3" fill="${c}" opacity=".55"/>`).join('')}<path d="M${q} 3V${w - 3}M${2 * q} 3V${w - 3}M3 ${q}H${w - 3}M3 ${2 * q}H${w - 3}" stroke="${c}" stroke-width="1.5" opacity=".6"/></g>`; };
+  const ink = 'color-mix(in srgb, var(--text) 80%, transparent)', art = body => `<svg class="art" viewBox="0 0 200 130" aria-hidden="true">${body}</svg>`;
+  [art(`<rect x="42" y="14" width="116" height="106" rx="12" fill="var(--surface)" stroke="${ink}" stroke-width="3"/><path d="M42 40V26q0-12 12-12h92q12 0 12 12v14z" fill="var(--hard)"/><path d="M70 8v14M130 8v14" stroke="${ink}" stroke-width="6" stroke-linecap="round"/><text class="day" x="100" y="98" text-anchor="middle" font-size="52" font-weight="700" fill="var(--text)"></text>`),
+    art(`<g transform="rotate(-9 70 74)">${grid(34, 38, 74, ink, [1, 5])}</g><g transform="rotate(10 140 62)">${grid(108, 30, 64, 'var(--medium)', [0, 8])}</g><circle cx="152" cy="100" r="20" fill="var(--medium)"/><path d="M152 90v20M142 100h20" stroke="#1d1a14" stroke-width="4" stroke-linecap="round"/>`),
+    art(`<g transform="rotate(-10 58 70)">${grid(18, 30, 80, 'var(--c-sud)', [0, 3, 4, 6])}</g><g transform="rotate(10 142 70)">${grid(102, 30, 80, 'var(--hard)', [2, 4, 5, 8])}</g><path d="M112 6L86 70h16L90 124l30-74h-17z" fill="var(--medium)" stroke="var(--ground)" stroke-width="4"/>`)]
+    .forEach((svg, i) => $('modes').children[i].insertAdjacentHTML('afterbegin', svg));
+}
+$('modeDaily').onclick = () => showCal(true);
+$('modeNew').onclick = () => newGame();
+$('modeDuel').onclick = () => $('duelBtn').click();
+
+// No screen scrolls (Povijest, a list, aside). style.css fits the usual sizes; on anything still too tall, in turn: the help
+// text goes, the board shrinks, and what is left is scaled as a whole.
+// shortcut: CSS zoom last; a screen that lands there often should get its own layout.
+const FIT = { game: 'board', tango: 'tb', nit: 'nb', mino: 'mb', pas: 'pt', mj: 'mjWrap' };
+let fitFor, zoomed;
+function squeeze() {
+  const root = document.documentElement, over = () => root.scrollHeight - innerHeight;
+  const main = $(view === 'games' ? 'hmain' : view), board = FIT[view] && $(FIT[view]);
+  if (zoomed) zoomed.style.zoom = zoomed.style.width = zoomed.style.alignSelf = '';
+  zoomed = null;
+  // a board keeps its size until the screen changes, so nothing jumps under a finger
+  const key = [view, innerWidth, innerHeight].join();
+  if (key !== fitFor) {
+    fitFor = key;
+    document.body.classList.remove('tight');
+    for (const id of Object.values(FIT)) $(id).style.width = $(id).style.justifySelf = $(id).style.alignSelf = '';
+    if (view === 'pas') drawPas();
+    if (view === 'mj') drawMj();
+  }
+  if (['past', 'xw', 'xwplay'].includes(view) || over() <= 0) return;
+  document.body.classList.add('tight');
+  for (let i = 0; board && i < 4 && over() > 0; i++) {
+    const { offsetWidth: w, offsetHeight: h } = board, next = Math.max(Math.min(w, 220), Math.floor(w - over() * Math.max(1, w / h)));
+    if (next >= w) break;
+    Object.assign(board.style, { width: next + 'px', justifySelf: 'center', alignSelf: view === 'game' && innerWidth >= 880 ? 'start' : 'center' });
+    if (view === 'pas') drawPas();
+    if (view === 'mj') drawMj();
+  }
+  if (over() <= 0) return;
+  zoomed = main;
+  Object.assign(main.style, { width: main.offsetWidth + 'px', alignSelf: 'center' });   // same layout, only smaller
+  let z = 1;
+  for (let i = 0; i < 6; i++) {
+    const o = over(), h = main.getBoundingClientRect().height;
+    if (o <= 0 || h <= o + 1) break;
+    main.style.zoom = z *= (h - o - 1) / h;
+  }
+}
+let squeezing;
+const squeezeSoon = () => { cancelAnimationFrame(squeezing); squeezing = requestAnimationFrame(squeeze); };
+new MutationObserver(squeezeSoon).observe($('games'), { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'data-g', 'data-page'] });
+new MutationObserver(squeezeSoon).observe(document.body, { attributes: true, attributeFilter: ['data-view'] });
+new ResizeObserver(squeezeSoon).observe(document.body);   // the page grew: a tip, a note, a list
+addEventListener('resize', squeezeSoon);
+document.fonts.ready.then(squeezeSoon);
+
 // The header. Igre: today, at the first game with something left.
-$('tabGames').onclick = () => { dayOn = dayKey(); home(null); };
+$('tabGames').onclick = () => { homeCal = false; dayOn = dayKey(); home(null); };
 $('tabPast').onclick = () => go('past');

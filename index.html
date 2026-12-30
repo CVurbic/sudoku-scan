@@ -138,13 +138,7 @@ function paintTheme(theme, when) {
     <p id="acctFine" class="fine"></p>
   </div>
 </dialog>
-<!-- The home's three sheets: Raniji dani, Nova igra, Skeniraj. -->
-<dialog id="menuSheet" class="msheet" aria-labelledby="daysTitle">
-  <div class="sheet">
-    <h2 id="daysTitle">Raniji dani</h2>
-    <div id="dayStrip"></div>   <!-- the last two weeks, today on the right -->
-  </div>
-</dialog>
+<!-- The home's two sheets: Nova igra, Skeniraj. -->
 <dialog id="newSheet" class="msheet" aria-labelledby="newTitle">
   <div class="sheet">
     <h2 id="newTitle">Nova igra <small>sa savjetima</small></h2>
@@ -198,8 +192,15 @@ function paintTheme(theme, when) {
 <section id="games" hidden>
   <ul id="inbox" aria-label="Izazovi" hidden><li id="stackMore"><button aria-label="Prikaži sve obavijesti" aria-expanded="false"></button></li><li id="stackFold"><button>Skupi</button></li></ul>
   <div id="hmain">
+    <button id="dayBack">‹ Sudoku</button>
     <div class="hhead"><h1 id="menuTitle"></h1><p id="menuDate"></p></div>
-    <p id="dayLate" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6L4 8.7"/><path d="M4 4v4.7h4.7"/><path d="M12 8v4l3 2"/></svg>Rezultat je samo tvoj. Vidjet ćeš koje bi mjesto bio.</p>
+    <p id="dayLate" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6L4 8.7"/><path d="M4 4v4.7h4.7"/><path d="M12 8v4l3 2"/></svg>Rezultat je samo tvoj</p>
+    <div id="modes">
+      <button id="modeDaily"><b>Dnevni</b><span></span></button>
+      <button id="modeNew"><b>Nova igra</b><span>Nasumičan sudoku</span></button>
+      <button id="modeDuel"><b>Duel</b><span>Utrka s prijateljem</span><em class="nbdg" data-new role="img" hidden></em></button>
+    </div>
+    <div id="cal"></div>
     <div id="hcards">
       <div id="homeDays"></div>
       <section id="rank" aria-labelledby="rankTitle"><div class="rkh"><h2 id="rankTitle"></h2><button id="rankAll" class="look" hidden></button></div><div id="rankBox"></div></section>
@@ -207,13 +208,12 @@ function paintTheme(theme, when) {
     <div id="menuDots"></div>
     <div class="hbar">
       <button id="cardGo"><b></b></button>
+      <button id="homeResume" hidden></button>
       <button id="ranksBtn"></button>   <!-- the phone: the first place; the rest behind it -->
       <div class="hmore">
-        <button id="homeResume" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5l10 6.5-10 6.5z"/></svg>Zadnja igra</button>
         <button id="newBtn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nova igra</button>
         <button id="scanBtn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Skeniraj</button>
         <button id="drillBtn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 00-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0012 3z"/></svg>Vježbaj</button>
-        <button id="daysBtn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14v14H5zM5 10h14M9 3v4M15 3v4"/></svg>Raniji dani</button>
       </div>
     </div>
   </div>

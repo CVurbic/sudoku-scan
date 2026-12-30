@@ -126,7 +126,7 @@ function drawPas() {
   const t = $('pt'), old = new Map([...t.querySelectorAll('[data-c]')].map(el => [el.dataset.c, el.getBoundingClientRect()]));
   const G = t.clientWidth > 500 ? 16 : 4, W = Math.floor((t.clientWidth - 6 * G) / 7), H = Math.round(W * 1.4), big = W >= 80, X = i => i * (W + G), y0 = H + Math.round(G * 2.5);
   // a long column squeezes its steps to stay on the screen
-  const room = Math.max(H * 2, innerHeight - t.getBoundingClientRect().top - y0 - (innerWidth >= 1100 ? 32 : 150)), dn = Math.round(W * .14), up = Math.round(W * .34);
+  const room = Math.max(H * 2, innerHeight - t.getBoundingClientRect().top - y0 - (innerWidth >= 1100 || innerHeight <= 520 && innerWidth > innerHeight ? 32 : 150)), dn = Math.round(W * .14), up = Math.round(W * .34);
   let h = '', bottom = y0 + H;
   h += pg.stock.length ? `<div class="pc down" data-c="${pg.stock.at(-1)}" data-at="s" style="left:0;top:0"></div>` : `<div class="pslot" data-at="s" style="left:0;top:0">↻</div>`;
   h += `<div class="pslot" style="left:${X(1)}px;top:0"></div>` + (pg.waste.length ? pCardHtml(pg.waste.at(-1), X(1), 0, 'w', big) : '');

@@ -624,42 +624,19 @@ function showHistory() {
   $('historyEmpty').hidden = list.length > 0;
 }
 
-// The home's sudoku (home.js): one day's dailies (dayOn: today, or one of the last two weeks, from Raniji dani).
+// The home's sudoku (home.js): one day's dailies (dayOn: today, or a day picked in the Dnevni calendar).
 let dayOn = null;   // set on the first home (dayKey is defined further down); another day than today survives a reload
 try { dayOn = sessionStorage.sudokuDayOn || null; } catch {}
-const STRIP = 14;
 let cardLvl = 0;   // the card chosen
-// A day's three levels as small squares: filled solved on the day, outlined solved later.
-function dayMarks(date, done = dailyDone(), late = dailyLate()) {
-  const m = document.createElement('span');
-  m.className = 'marks';
-  m.append(...DAILY.map((_, l) => Object.assign(document.createElement('i'), { className: done[`${date}/${l}`] ? 'f' : late[`${date}/${l}`] ? 'l' : '' })));
-  return m;
-}
-function drawDays() {
-  const done = dailyDone(), late = dailyLate();
-  $('dayStrip').replaceChildren(...Array.from({ length: STRIP }, (_, k) => {
-    const d = new Date(), b = document.createElement('button');
-    d.setDate(d.getDate() - STRIP + 1 + k);
-    const date = dayKey(d);
-    b.className = 'key chip';
-    b.ariaPressed = String(date === dayOn);
-    b.autofocus = date === dayOn;   // the sheet opens at it
-    b.ariaLabel = d.toLocaleDateString('hr', { weekday: 'long', day: 'numeric', month: 'long' });
-    b.append(Object.assign(document.createElement('small'), { textContent: k === STRIP - 1 ? 'danas' : d.toLocaleDateString('hr', { weekday: 'short' }) }),
-      Object.assign(document.createElement('b'), { textContent: d.getDate() }), dayMarks(date, done, late));
-    b.onclick = () => { dayOn = date; drawHome(); };
-    return b;
-  }));
-}
-// "Zadnja igra": a sudoku left unfinished that no card on screen shows (a game, a scan, another day's daily).
-function drawResume(sud) {
-  const key = task && !task.duel && !(task.daily && task.daily === dayOn) && celebrated !== task.solution.join('') ? task.solution.join('') : null;   // solved (or "Riješi sve"): nothing to go on with
-  $('homeResume').hidden = !sud || !key;
-  if (!sud || !key) return;
-  const done = inputs.filter((x, i) => !task.givens[i] && +x.value).length, blanks = task.givens.filter(d => !d).length;
-  const level = task.daily || task.random ? LEVELS[task.level][1] : diffLevel(saved().find(e => e.key === key)?.diff ?? difficulty(task.givens, task.solution))[1];
-  $('homeResume').title = [gameKind(), level, `${done} od ${blanks}`, ...task.daily || task.random ? [clock(state().elapsed)] : []].join(' · ');
+// "Nastavi" on the sudoku's home: whatever sudoku was left unfinished (a daily, a game, a scan).
+function drawResume(on) {
+  const key = task && !task.duel && celebrated !== task.solution.join('') ? task.solution.join('') : null;   // solved (or "Riješi sve"): nothing to go on with
+  $('homeResume').hidden = !on || !key;
+  if (!on || !key) return;
+  const timed = task.daily || task.random, done = inputs.filter((x, i) => !task.givens[i] && +x.value).length, blanks = task.givens.filter(d => !d).length;
+  const level = timed ? LEVELS[task.level][1] : diffLevel(saved().find(e => e.key === key)?.diff ?? difficulty(task.givens, task.solution))[1];
+  $('homeResume').textContent = timed ? `Nastavi, ${clock(state().elapsed)}` : 'Nastavi';
+  $('homeResume').title = [gameKind(), level, `${done} od ${blanks}`].join(' · ');
 }
 // A strip of cards that scrolls sideways on the phone (the home's and the duel screen's).
 const cardStep = s => { const [a, b] = s.children; return b.offsetLeft - a.offsetLeft; };
@@ -678,14 +655,10 @@ function cardDepth(s) {   // the neighbours a little smaller and paler, followin
   });
 }
 // The home's sheets: a tap on what is in them, or beside them, closes them (a level of Nova igra: once it is made).
-for (const [btn, id] of [['daysBtn', 'menuSheet'], ['newBtn', 'newSheet'], ['scanBtn', 'scanSheet']]) {
+for (const [btn, id] of [['newBtn', 'newSheet'], ['scanBtn', 'scanSheet']]) {
   if (btn !== 'newBtn') $(btn).onclick = () => $(id).showModal();   // home.js opens Nova igra
   $(id).addEventListener('click', e => (e.target === $(id) || id !== 'newSheet' && e.target.closest('button')) && $(id).close());
 }
-$('daysBtn').addEventListener('click', () => {   // the chosen day in the middle of the strip (today, at the end, stays at the right edge)
-  const strip = $('dayStrip'), on = strip.querySelector('[aria-pressed="true"]');
-  strip.scrollLeft = on.offsetLeft - (strip.clientWidth - on.offsetWidth) / 2;
-});
 $('file').addEventListener('change', () => $('scanSheet').close());
 $('homeResume').onclick = () => task.daily ? openDaily(task.level, task.daily) : go('game');   // a daily: its card, the clock waits for it
 $('manualBtn').onclick = () => { clearBoard(); go('game'); };

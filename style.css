@@ -976,19 +976,6 @@ canvas { max-width: 100%; }
 #weekSum { display: flex; justify-content: space-between; margin: 6px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 14px; }
 
 /* The day strip over the dailies: the last two weeks, today at the right; each day its three levels. */
-#dayStrip { position: relative; display: flex; gap: 8px; margin: 0 -8px; padding: 6px 16px 12px; overflow-x: auto; scrollbar-width: none; }
-#dayStrip::-webkit-scrollbar { display: none; }
-.sheet .chip { flex: none; flex-direction: column; justify-content: center; align-items: center; gap: 4px; width: 56px; min-height: 0; padding: 8px 0 9px; border: 1px solid var(--control); border-radius: 12px; }
-.chip small { color: var(--muted); font-size: 12px; font-weight: 600; }
-.chip b { font-size: 18px; font-weight: 700; line-height: 1; }
-.sheet .chip[aria-pressed="true"] { border-color: var(--primary); background: var(--primary); color: var(--on-primary); box-shadow: none; }
-.chip[aria-pressed="true"] small { color: inherit; opacity: .75; }
-.sheet .chip .marks { flex-direction: row; } .marks { display: inline-flex; gap: 3px; }
-.marks i { width: 7px; height: 7px; border-radius: 2px; box-shadow: inset 0 0 0 1.5px var(--control); }
-.marks i:nth-child(1) { --c: var(--easy); } .marks i:nth-child(2) { --c: var(--medium); } .marks i:nth-child(3) { --c: var(--hard); }
-.marks i.f { background: var(--c); box-shadow: none; }
-.marks i.l { box-shadow: inset 0 0 0 1.5px var(--c); }
-.chip[aria-pressed="true"] .marks i:not(.f, .l) { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--on-primary) 45%, transparent); }
 #dayLate { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: var(--area); font-size: 14px; }
 #dayLate svg { width: 18px; height: 18px; color: var(--hue); }
 .hmeta b.solved { color: var(--positive); }
@@ -1504,4 +1491,118 @@ body:is([data-view="games"], [data-view="past"]) { max-width: none; }
   #hcards { gap: 16px; } #hcards.solo { grid-template-columns: 1fr repeat(2, calc((100% - 48px) / 4)) 1fr; } .lc, #rank { padding: 12px; } .lc .nm, .rkh { margin-bottom: 8px; } .hbar { margin-top: 18px; } #rankBox li { min-height: 32px; }
   #hstrip { margin-bottom: 14px; padding: 6px; } #hstrip > button { flex-flow: row wrap; justify-content: center; gap: 4px 10px; padding: 6px 0; } #hstrip .ico { width: 36px; height: 36px; border-radius: 10px; } #hstrip .ico > svg { width: 26px; height: 26px; } .bars { flex-basis: 100%; justify-content: center; }
 }
-@media (prefers-reduced-motion: reduce) { .lc { transition: none; } .lc:has(.pick:active) { transform: none; } }
+/* The sudoku's home (home.js): data-page "cards" (three cards) or "cal" (Dnevni: the calendar and that day's cards). */
+#modes, #cal, #dayBack { display: none; }
+body:has(#games:not([hidden])[data-g="sud"]) #duelBtn { display: none; }   /* the Duel card instead */
+#dayBack, #modes button, #cal button, #homeResume { transition: transform .16s cubic-bezier(.23, 1, .32, 1); }
+#dayBack:active, #modes button:active, #cal button:active:not(:disabled), #homeResume:active { transform: scale(.97); }
+.hbar #homeResume { flex: none; min-height: 48px; padding: 0 28px; border: 0; border-radius: 14px; background: var(--primary); color: var(--on-primary); font-size: 16px; font-weight: 700; }
+#games[data-page="cards"] :is(#hcards, #menuDots, #menuDate, #cardGo, #ranksBtn, #newBtn) { display: none; }
+#games[data-page="cards"] #modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+#games[data-page="cards"] .hbar { flex-direction: row; flex-wrap: wrap; justify-content: center; margin-top: 24px; }
+#games[data-page="cards"] .hmore { justify-content: center; gap: 8px; } #games[data-page="cards"] .hmore button { min-width: 110px; }
+#modes button { position: relative; display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; gap: 4px; padding: 18px; border: 0; border-radius: 20px; background: var(--surface); text-align: left; }
+#modes .art { width: 100%; height: auto; aspect-ratio: 200 / 130; margin-bottom: 10px; }
+#modes b { font-size: 26px; } #modes span { color: var(--muted); }
+#modes .nbdg { position: absolute; top: 12px; right: 12px; font-style: normal; }
+#modes .nbdg[hidden] { display: none; }
+#games[data-page="cal"] .hmore { display: none; }
+#games[data-page="cal"] #hmain { display: grid; grid-template-columns: 340px minmax(0, 1fr); grid-template-rows: repeat(4, auto); column-gap: 24px; align-content: center; }
+#games[data-page="cal"] #dayBack { display: block; grid-area: 1 / 1; justify-self: start; min-height: 44px; margin-bottom: 8px; padding: 0; border: 0; background: none; font-weight: 600; }
+#games[data-page="cal"] #dayLate { grid-area: 1 / 2; align-self: center; justify-self: end; margin: 0 0 8px; padding: 6px 12px; white-space: nowrap; }
+#games[data-page="cal"] #dayLate[hidden] { display: flex !important; visibility: hidden; }   /* keeps its row: nothing moves on an older day */
+#games[data-page="cal"] .hhead { grid-area: 2 / 1 / 3 / -1; }
+#games[data-page="cal"] #cal { display: block; grid-area: 3 / 1 / 5 / 2; align-self: start; padding: 12px; border-radius: 20px; background: var(--surface); }
+#games[data-page="cal"] #hcards { grid-area: 3 / 2; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; }
+#games[data-page="cal"] #rank { grid-column: 1 / -1; }
+#games[data-page="cal"] #rankBox { height: 108px; overflow: hidden; }
+#games[data-page="cal"] .hbar { grid-area: 4 / 2; margin-top: 16px; }
+#games[data-page="cal"] #cardGo { min-width: 240px; }
+#cal .mh { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+#cal .mh b { display: block; } #cal .mh b::first-letter { text-transform: uppercase; }
+#cal .mh button { width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; background: none; font-size: 22px; } #cal .mh button:disabled { opacity: .25; }
+#cal .g { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; } #cal .g > span:not(.e) { color: var(--muted); font-size: 12px; }
+#cal .day, #cal .e { height: 48px; }
+#cal .day { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 0; padding: 0; border: 1.5px solid transparent; border-radius: 12px; background: none; font-weight: 600; font-variant-numeric: tabular-nums; }
+#cal .day em { display: flex; align-items: center; gap: 3px; height: 12px; color: var(--positive); font: 800 13px/1 var(--font); }
+#cal .day.full { background: color-mix(in srgb, var(--positive) 18%, transparent); } #cal .day.today { border-color: var(--muted); }
+#cal .day[aria-pressed="true"] { border-color: var(--text); background: color-mix(in srgb, var(--text) 16%, transparent); } #cal .day:disabled { opacity: .3; }
+#cal i { width: 8px; height: 8px; border: 1.5px solid var(--line); border-radius: 50%; }
+#cal i.f { border-color: var(--c); background: var(--c); } #cal i.s { border-color: var(--c); } #cal i.l { border-color: var(--c); background: linear-gradient(90deg, var(--c) 50%, transparent 0); }
+#cal i:nth-child(1) { --c: var(--easy); } #cal i:nth-child(2) { --c: var(--medium); } #cal i:nth-child(3) { --c: var(--hard); }
+#cal .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; color: var(--muted); font-size: 13px; } #cal .legend span { display: flex; align-items: center; gap: 4px; }
+@media (hover: hover) and (pointer: fine) { #modes button:hover { background: var(--raised); } #cal .day:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 10%, transparent); } }
+/* a phone, and a tablet upright: the calendar on top, the day's cards under it */
+@media (max-width: 640px), (max-width: 900px) and (orientation: portrait) {
+  #games[data-page="cal"] #hmain { grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; }
+  #games[data-page="cal"] .hhead { display: none; }
+  #games[data-page="cal"] #dayBack { align-self: center; margin: 0; }
+  #games[data-page="cal"] #dayLate { margin: 0; }
+  #games[data-page="cal"] #cal { grid-area: 2 / 1 / 3 / -1; }
+  #games[data-page="cal"] #hcards { grid-area: 3 / 1 / 4 / -1; margin-top: 12px; }
+  #games[data-page="cal"] .hbar { grid-area: 4 / 1 / 5 / -1; }
+}
+@media (max-width: 640px) {
+  #games[data-page="cards"] #modes { grid-template-columns: 1fr; gap: 10px; }
+  #modes button { display: grid; grid-template-columns: 128px 1fr; grid-template-rows: auto auto; align-content: center; column-gap: 14px; padding: 10px 14px; }
+  #modes .art { grid-row: 1 / 3; align-self: center; margin: 0; } #modes b { align-self: end; font-size: 21px; } #modes span { font-size: 14px; }
+  #games[data-page="cards"] .hbar { gap: 8px; margin-top: 10px; } .hbar #homeResume { width: 100%; }
+  #games[data-page="cal"] #hmain { align-content: start; padding-top: 0; }
+  #games[data-page="cal"] #dayLate { padding: 4px 8px; font-size: 12px; }
+  #games[data-page="cal"] #cal { padding: 8px; }
+  #games[data-page="cal"] :is(#cal .day, #cal .e) { height: 37px; gap: 0; } #games[data-page="cal"] #cal .g { gap: 2px 4px; } #games[data-page="cal"] #cal .mh { margin: 0; } #games[data-page="cal"] #cal .legend { display: none; }
+  #games[data-page="cal"] #hcards { display: block; margin-top: 8px; }
+  #games[data-page="cal"] #homeDays { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 4px 0; overflow: visible; }
+  #games[data-page="cal"] .lc { padding: 6px; border-radius: 14px; } #games[data-page="cal"] :is(.stamp small, .sol) { display: none; }
+  #games[data-page="cal"] .lc .nm { min-height: 0; margin-bottom: 4px; } #games[data-page="cal"] .lc .nm b { font-size: 14px; }
+  #games[data-page="cal"] .lc.on { box-shadow: 0 0 0 3px var(--text); }
+  #games[data-page="cal"] :is(#menuDots, #rank) { display: none; }
+  #games[data-page="cal"] .hbar { gap: 6px; margin-top: 6px; } #games[data-page="cal"] #cardGo { width: 100%; }
+}
+/* a phone on its side: only what is needed to play */
+@media (max-height: 520px) and (orientation: landscape) {
+  #games[data-g="sud"] #hmain { padding: 0; } #games[data-g="sud"] .hhead { margin-bottom: 6px; }
+  #games[data-page="cards"] #modes .art { max-height: 90px; margin-bottom: 4px; } #games[data-page="cards"] #modes button { display: flex; flex-direction: column; padding: 10px; }
+  #games[data-page="cards"] .hbar { margin-top: 8px; }
+  #games[data-page="cal"] :is(.hhead, #rank, #cal .legend) { display: none; }
+  #games[data-page="cal"] :is(#cal .day, #cal .e) { height: 30px; gap: 0; } #games[data-page="cal"] #cal .g { gap: 2px; } #games[data-page="cal"] #cal .mh { margin: 0; } #games[data-page="cal"] #cal .mh button { height: 32px; }
+  #games[data-page="cal"] #dayBack { min-height: 32px; margin: 0; }
+}
+/* No screen scrolls (home.js squeeze): first the help text goes. */
+body.tight :is(.rules, #keys) { display: none; }
+/* A phone on its side: the board on the left, the rest beside it. */
+@media (orientation: landscape) and (max-height: 520px) and (max-width: 879px) {
+  body:not([data-view="games"]) { max-width: none; }
+  :is(#game, #tango, #nit, #mino, #pas, #mj):not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-auto-rows: min-content; align-content: start; column-gap: 16px; row-gap: 6px; }
+  #pas:not([hidden]), #mj:not([hidden]) { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  #board, #tb, #nb, #mb, #pt, #mjWrap { grid-column: 1; grid-row: 1 / span 12; align-self: start; justify-self: center; margin: 0; }
+  #board, #tb, #nb { width: min(100%, calc(100svh - 16px)); }
+  #mb, #pt, #mjWrap { width: 100%; }
+  #game > :not(#board), #tango > :not(#tb), #nit > :not(#nb), #mino > :not(#mb), #pas > :not(#pt), #mj > :not(#mjWrap) { grid-column: 2; }
+  :is(#game, #tango, #nit, #mino, #pas, #mj) .rules { display: none; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  /* the other games' homes: smaller cards, the Ljestvica one tap away */
+  #games:not([data-g="sud"]) #hmain { padding: 0; } #games:not([data-g="sud"]) :is(#rank, #menuDate) { display: none; }
+  #games:not([data-g="sud"]) #hcards { grid-template-columns: repeat(3, minmax(0, 150px)); justify-content: center; }
+  /* Vježbaj: the three groups side by side, names only */
+  body:has(#drill:not([hidden])) { max-width: none; }
+  #drill .bar { height: 44px; } #drill :is(.dsub, #drillNote, .dgroup small, .dgroup i, .dgroup .mb) { display: none; }
+  #drillList { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 12px; }
+  .dgroup { grid-template-columns: 1fr; align-content: start; } .dgroup .key { padding: 8px 10px 10px; gap: 8px; } .dgroup b { font-size: 14px; }
+  #drill .dfoot { position: static; }
+}
+/* Vježbaj on a phone: two to a row, without the pictures */
+@media (max-width: 640px) and (max-height: 900px) {
+  .dgroup { grid-template-columns: 1fr 1fr; margin-bottom: 8px; } .dgroup h3 { grid-column: 1 / -1; }
+  .dgroup .key { padding: 8px 10px 10px; gap: 8px; } .dgroup .mb, .dgroup i { display: none; } .dgroup b { font-size: 14px; } .dgroup small { font-size: 12px; }
+}
+/* Dnevni with less height to spend: a shorter calendar, smaller cards */
+@media (min-width: 901px) and (max-height: 760px) {
+  #games[data-page="cal"] :is(#cal .day, #cal .e) { height: 36px; gap: 0; } #games[data-page="cal"] #cal .legend { display: none; }
+}
+@media (min-width: 641px) and (max-width: 900px) and (orientation: portrait) {
+  #games[data-page="cal"] :is(#cal .day, #cal .e) { height: 38px; gap: 0; }
+  #games[data-page="cal"] #hcards { width: 100%; max-width: 520px; justify-self: center; }
+}
+@media (prefers-reduced-motion: reduce) { #dayBack, #modes button, #cal button, #homeResume { transition: none; } .lc { transition: none; } .lc:has(.pick:active) { transform: none; } }

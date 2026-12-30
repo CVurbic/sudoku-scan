@@ -136,7 +136,7 @@ $('mjBack').onclick = () => home('mj');
 // about a ninth of a tile. Kornjača on a phone is small whole: Povećaj makes it 44 wide, moved with a finger.
 function drawMj() {
   const L = MJ[jg.lay], P = L.pos, top = Math.max(...P.map(p => p[2])), cols = Math.max(...P.map(p => p[0])) / 2 + 1, rows = Math.max(...P.map(p => p[1])) / 2 + 1;
-  const wrap = $('mjWrap'), room = innerHeight - wrap.getBoundingClientRect().top - (innerWidth >= 1100 ? 32 : 150), k = 58 / 44;
+  const wrap = $('mjWrap'), room = innerHeight - wrap.getBoundingClientRect().top - (innerWidth >= 1100 || innerHeight <= 520 && innerWidth > innerHeight ? 32 : 150), k = 58 / 44;
   const fit = Math.floor(Math.min(60, (wrap.clientWidth - 18) / (cols + top * .115), room / (rows * k + top * .115)));
   const small = fit < 40, W = small && mjBig ? 44 : Math.max(20, fit), H = Math.round(W * k), E = Math.max(2, Math.round(W * .115));
   const ord = P.map((_, i) => i).sort((a, b) => P[a][2] - P[b][2] || P[a][1] - P[b][1] || P[a][0] - P[b][0]);
