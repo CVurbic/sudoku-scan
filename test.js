@@ -2012,6 +2012,50 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await r.close();
   console.log('refresh: older day, Ljestvica, Izazovi, solved board and a typed-in draft stay');
   }
+  // The sudoku screens on an S24 (361×733): what is typed shows, and nothing scrolls or runs under a button. No class of
+  // another part of the page may hide a cell (30. 12. 2026: the home's .ok did).
+  {
+  const p = await (await cam.createBrowserContext()).newPage(), wait = ms => new Promise(r => setTimeout(r, ms));
+  p.on('pageerror', e => console.log('PAGE ERROR', e.message));
+  await p.setViewport({ width: 361, height: 733 });
+  await p.goto('http://localhost:8768/');
+  const over = () => p.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+  assert.deepStrictEqual(await p.evaluate(() => {
+    const at = () => inputs.map(x => { const r = x.getBoundingClientRect(); return [r.left, r.top, r.width > 0].map(Math.round).join(); }).join(' ');
+    startGame(makeDaily('s24', 1), 1);
+    const was = at(), out = [];
+    for (const c of ['ok', 'wrong', 'maybe', 'hint', 'area', 'focus', 'same', 'low', 'entry', 'bad']) { inputs.forEach(x => x.classList.add(c)); if (at() !== was) out.push(c); inputs.forEach(x => x.classList.remove(c)); }
+    task.givens.forEach((g, i) => { if (!g && inputs.filter(x => x.value).length < 60) { sel = i; setCell(task.solution[i]); } });
+    return [out, at() === was, inputs.filter(x => x.classList.contains('ok')).length > 9];
+  }), [[], true, true], 's24: every cell stays in its place, right digits too');
+  // the pause with two rows of techniques
+  await p.evaluate(() => { startGame(makeDrill(['xWing', 'yWing']), 2, { drill: ['xWing', 'yWing'] }); say(''); pause(true); });
+  assert.deepStrictEqual([await over(), await p.evaluate(() => techs.offsetHeight > 40 && veilNote.getBoundingClientRect().bottom <= tools.getBoundingClientRect().top)], [0, true], 's24: the pause pushes nothing');
+  // the scan's message leaves the board readable
+  assert.ok(await p.evaluate(() => { pause(false); clearBoard(); showTask(); go('game'); say('Plavo = rukom, žuto = nesigurno, crveno = duplikat. Ispravi, pa *Provjeri moje brojeve*.', Infinity);
+    const t = toast.offsetTop; return t >= grid.getBoundingClientRect().bottom && t + toast.offsetHeight <= tools.getBoundingClientRect().top; }), 's24: the message under the board');
+  // an older day, challenges on Igre and on Izazovi
+  const rows = n => p.evaluate(n => {
+    friends = [{ friend_id: 'f', name: 'Maksimilijana_Petra1' }];
+    inboxRows = Array.from({ length: n }, (_, i) => ({ id: 'r' + i, from_id: 'f', to_id: 'me', from_name: 'Maksimilijana_Petra1', to_name: 'Ti', level: 1, ms: 754000, givens: '', reply_ms: null }));
+    window.inbox = async () => {};
+    inboxShow();
+  }, n);
+  const day = back => p.evaluate(back => { const d = new Date(); d.setDate(d.getDate() - back); dayOn = dayKey(d); pickGame('sud'); go('games'); }, back), fits = [];
+  for (const n of [0, 1, 3]) for (const back of [0, 3]) { await rows(n); await day(back); await wait(100); fits.push(await over()); }
+  assert.deepStrictEqual(fits, [0, 0, 0, 0, 0, 0], 's24: Igre fits with the note and the challenges');
+  await rows(1);
+  await p.evaluate(() => { localStorage.sudokuName = 'Ti'; go('duel'); }); await wait(300);
+  assert.strictEqual(await over(), 0, 's24: Izazovi fits with one to play');
+  assert.ok(await p.evaluate(() => dInbox.querySelector('.who b').getBoundingClientRect().right <= dInbox.querySelector('.go').getBoundingClientRect().left), 's24: a long name ends before the button');
+  // the solved card: its buttons at hand however long the Ljestvica
+  await p.evaluate(() => { solved.className = ''; lboard.hidden = false; lbList.replaceChildren(...Array.from({ length: 14 }, () => Object.assign(document.createElement('li'), { innerHTML: '<span>1</span><span>Ana</span><span>1:00</span>' }))); solved.showModal(); });
+  await wait(400);
+  assert.deepStrictEqual(await p.evaluate(() => { solved.scrollTop = 0; const r = solved.querySelector('.row').getBoundingClientRect(), d = solved.getBoundingClientRect(), k = solved.querySelector('.tick').getBoundingClientRect();
+    return [solved.scrollHeight > solved.clientHeight, r.bottom <= d.bottom, Math.abs(k.left + k.right - d.left - d.right) < 2]; }), [true, true, true], 's24: the card\'s buttons in sight, the tick in the middle');
+  await p.browserContext().close();
+  console.log('s24: cells in place, pause, message, older day, challenges, long name, solved card');
+  }
   await cam.close(); fs.unlinkSync(mjpeg); server.close();
   console.log('ALL OK');
 })().catch(e => { console.error(e.message); process.exit(1); });

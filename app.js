@@ -16,6 +16,11 @@ function say(t, ms = Math.max(3000, t.length * 50), act) {
   $('msgClose').hidden = ms < Infinity;
   $('msgAct').hidden = !act;
   if (act) { $('msgAct').textContent = act[0]; $('msgAct').onclick = () => { say(''); act[1](); }; }
+  // On the sudoku screen under the board when it fits there, else under the top bar (over the board).
+  const el = $('toast'), top = $('board').getBoundingClientRect().bottom + 4;
+  el.classList.add('under');
+  el.style.setProperty('--under', top + 'px');
+  el.classList.toggle('under', view === 'game' && top + el.offsetHeight <= $('tools').getBoundingClientRect().top);
   if (ms < Infinity) msgTimer = setTimeout(() => say(''), ms);
 }
 $('msgClose').onclick = () => say('');

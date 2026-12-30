@@ -360,7 +360,7 @@ function duelNew() {
   }
   const [f, games] = played.find(([f]) => f.friend_id === palCur) ?? [null, []], waits = f => news.filter(r => r.to_id === f.friend_id && r.to_id !== palCur).length;
   if (palCur) found = '';
-  $('dFind').style.visibility = palCur ? 'hidden' : '';   // the button stays where it is
+  $('dFind').classList.toggle('off', !!palCur);
   const sig = JSON.stringify([found, palCur, played.map(([f]) => [f.friend_id, f.name, palOnline(f), waits(f)]), games.map(e => [e.id, e.ms, e.foeMs]), fresh.map(r => r.id), sentRows.map(r => r.id), theirs.map(r => r.id)]);
   if (sig === palsSig) return;   // a list redrawn under the finger would eat the tap
   palsSig = sig;

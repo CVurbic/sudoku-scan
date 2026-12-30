@@ -265,8 +265,8 @@ function showScan(probs) {
   if (!task && inputs.every(x => x.value)) return say(inputs.some(x => x.classList.contains('bad'))   // a solved paper
     ? 'Isti broj dvaput (crveno): krivo pročitano ili greška na papiru. Ispravi krivo pročitano i stisni "Provjeri".'
     : 'Točno riješeno ✓ Žuto = nesigurno: ako je nešto krivo pročitano, ispravi. "Provjeri" ga sprema.', Infinity);
-  if (mine) return say('Sivo = tiskano, plavo = upisano rukom, žuto = nesigurno, crveno = duplikat. Ispravi i stisni "Provjeri moje brojeve".', Infinity);
-  if (!task) return say('Žuto = nesigurno, crveno = duplikat. Ispravi, obriši brojeve upisane rukom i stisni "Ovo je zadatak".', Infinity);
+  if (mine) return say('Plavo = rukom, žuto = nesigurno, crveno = duplikat. Ispravi, pa *Provjeri moje brojeve*.', Infinity);
+  if (!task) return say('Žuto = nesigurno, crveno = duplikat. Obriši brojeve pisane rukom, pa *Ovo je zadatak*.', Infinity);
   sayEntries();
 }
 // "Tvoji brojevi: 34 točno, 1 krivo, 2 nesigurno", after a check of the paper.

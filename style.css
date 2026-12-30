@@ -132,6 +132,7 @@ svg.i { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor;
 #game.veiled .controls, #game.veiled #explainBox { opacity: .3; pointer-events: none; }
 #veilNote { margin: 12px 0 0; color: var(--muted); font-size: 14px; text-align: center; }
 #game:not(.veiled) #veilNote { display: none; }
+@media (max-width: 640px) { #game:has(#techs:not([hidden])) #veilNote { position: absolute; top: 100%; left: 0; right: 0; margin-top: 7px; } }   /* no room under the board there: it must not push the keys down */
 .gname { display: flex; align-items: baseline; justify-content: space-between; margin: -4px 0 0; }
 .gname b { font-weight: 600; }
 .gname span { color: var(--muted); font-size: 14px; }
@@ -633,6 +634,8 @@ button:disabled, #file:disabled + label[for="file"].btn { background: var(--rais
   transition: opacity .15s ease-out, transform .15s ease-out, visibility 0s .15s; }
 #toast.on { opacity: 1; transform: none; visibility: visible; pointer-events: auto;
   transition: opacity .2s cubic-bezier(0.23, 1, 0.32, 1), transform .2s cubic-bezier(0.23, 1, 0.32, 1); }
+#toast.under { top: var(--under); }   /* say(): room between the board and the keys, so the board stays readable */
+#toast.under #msg { margin: 4px 0; font-size: 14px; line-height: 1.35; }
 #msg { flex: 1; margin: 8px 0; }
 #msg b { font-weight: 700; }
 #msgAct { min-height: 44px; padding: 0 12px; border: 0; background: transparent; color: inherit; font-weight: 700; text-decoration: underline;
@@ -692,6 +695,10 @@ button:disabled, #file:disabled + label[for="file"].btn { background: var(--rais
 #about h2 { margin: 0 0 12px; font-size: 24px; font-weight: 700; }
 .credits { margin: 0 0 12px; color: var(--muted); font-size: 14px; line-height: 1.5; }
 .credits a { color: inherit; }
+label:has(#feel) { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; }
+#feel { position: relative; order: 1; flex: none; width: 40px; height: 24px; margin: 0; border-radius: 999px; background: var(--control); appearance: none; transition: background-color .14s ease-out; }   /* the look of .tgl */
+#feel::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--surface); transition: transform .14s ease-out; }
+#feel:checked { background: var(--primary); } #feel:checked::after { transform: translateX(16px); background: var(--on-primary); }
 canvas { max-width: 100%; }
 #warped { display: block; max-width: 160px; margin-bottom: 16px; border-radius: 4px; }
 #warped:not([width]) { display: none; }   /* no scan yet */
@@ -882,7 +889,7 @@ canvas { max-width: 100%; }
 #solvedTechs b { display: block; margin-bottom: 4px; color: var(--muted); font-size: 14px; font-weight: 600; }
 #solvedTechs span { display: flex; justify-content: space-between; }
 #solvedTechs small { color: var(--muted); font-size: 15px; font-variant-numeric: tabular-nums; }
-#solved .row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); }
+#solved .row { position: sticky; bottom: 0; z-index: 1; display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); background: var(--surface); box-shadow: 0 20px 0 var(--surface), 0 -8px 0 var(--surface); }   /* always at hand: with the Ljestvica the card is longer than a phone */
 #solvedClose, #solvedNext, #solvedLevel, #solvedShare { gap: 8px; background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
 #solvedShare.quiet { grid-column: 1 / -1; margin-top: -4px; border-color: transparent; background: transparent; color: var(--muted); }
 #solvedShare svg { width: 20px; height: 20px; }
@@ -986,7 +993,7 @@ canvas { max-width: 100%; }
   /* All three cards at once: the one the button speaks of is lit. */
   #duel { width: 100%; max-width: 900px; margin: 0 auto; padding-bottom: 32px; }
   #duel { --cw: min(280px, (100% - 32px) / 3); }
-  .mtop { margin-top: clamp(0px, 8dvh, 72px); }
+  .mtop { margin-top: clamp(0px, 8svh, 72px); }
   .strip { justify-content: center; gap: 16px; margin: 12px 0; padding: 4px 0; overflow: visible; }
   .dots { display: none; }
   .face .nm b { font-size: 26px; }
@@ -1004,7 +1011,7 @@ canvas { max-width: 100%; }
   #mb > i.hold::after { animation: none; --p: 1; }
   #toast, #toast.on { transform: none !important; }   /* over the desktop placement too */
   #more, #more[open], .msheet, .msheet[open], #live video, #live canvas { transform: none; }
-  #more, .msheet, #live video, #live canvas, .diffpill .dfill, .tgl, .tgl::after { transition: none; }
+  #more, .msheet, #live video, #live canvas, .diffpill .dfill, .tgl, .tgl::after, #feel, #feel::after { transition: none; }
   @starting-style { #more[open], .msheet[open] { transform: none; } }
   button:active, .btn:active { transform: none; }
   .lblist li { animation-name: fade; }
@@ -1090,6 +1097,8 @@ canvas { max-width: 100%; }
 #dWho [aria-pressed="true"] { color: var(--text); } #dWho [aria-pressed="true"] .dav { outline: 2px solid var(--text); outline-offset: 2px; }
 .bdg { position: absolute; top: 0; right: 8px; display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--expert); color: var(--ground); font-size: 12px; font-weight: 700; box-shadow: 0 0 0 2px var(--ground); }
 /* Izazov po usernameu: the field, its suggestions; on a phone, while typing, the field goes up (the keyboard covers the rest). */
+#dFind.off { visibility: hidden; }   /* the button stays where it is */
+@media (max-width: 799px) { #duel:has(#dInbox:not([hidden])) #dFind.off { display: none; } }   /* its room goes to what came in */
 #dFind { position: relative; z-index: 2; flex: none; width: 100%; max-width: 440px; margin: 0 auto; }
 .ufld { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 4px 0 16px; border-radius: 12px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); transition: box-shadow .14s ease; }
 .ufld:focus-within { box-shadow: inset 0 0 0 2px var(--text); }
@@ -1118,7 +1127,7 @@ canvas { max-width: 100%; }
 /* the games with one friend, and all duels */
 #dGamesL, #dList { margin: 0; padding: 0 12px; list-style: none; }
 #dGamesL li + li, #dList li + li { border-top: 1px solid var(--line); }
-#dGames .sheet, #dFriends .sheet { max-height: 86dvh; } #dGamesL, #dList { overflow-y: auto; }
+#dGames .sheet, #dFriends .sheet { max-height: 86svh; } #dGamesL, #dList { overflow-y: auto; }
 #dGamesHint, #dNone { margin: -8px 12px 8px; color: var(--muted); font-size: 14px; }
 #dGamesL .dgm, #dList button { display: flex; align-items: center; justify-content: flex-start; gap: 12px; width: 100%; min-height: 78px; padding: 8px 0; border: 0; border-radius: 0; background: none; font-weight: 400; text-align: left; }
 .dgm.can:active, #dCard > .can:active { transform: none; }
@@ -1153,7 +1162,7 @@ canvas { max-width: 100%; }
 #dCode::placeholder { color: var(--muted); opacity: .5; }
 #dCode.bad { box-shadow: 0 0 0 2px var(--negative) inset; animation: dshake 280ms cubic-bezier(.23, 1, .32, 1); }
 @keyframes dshake { 20% { transform: translateX(-6px); } 50% { transform: translateX(5px); } 80% { transform: translateX(-2px); } }
-#dSay { min-height: 20px; margin: -2px 0 0; color: var(--muted); font-size: 14px; font-weight: 600; text-align: center; }
+#dSay { min-height: 20px; margin: 8px 0; color: var(--muted); font-size: 14px; font-weight: 600; text-align: center; }
 #dSay.ok { color: var(--positive); }
 #dSay.bad { color: var(--negative); }
 #dCopy.done span { animation: dblur 200ms ease; }
@@ -1241,7 +1250,7 @@ canvas { max-width: 100%; }
 .dgroup i { color: var(--muted); font-size: 14px; font-style: normal; font-weight: 400; }
 .dgroup small { display: block; color: var(--muted); font-size: 14px; font-weight: 400; line-height: 1.35; }
 .dgroup .key[aria-pressed="true"] { border-color: var(--hue); box-shadow: inset 0 0 0 1px var(--hue), inset 0 -3px 0 var(--area); }
-.tick { display: grid; place-items: center; width: 24px; height: 24px; flex: none; border: 1.5px solid var(--muted); border-radius: 7px; }
+.dgroup .tick { display: grid; place-items: center; width: 24px; height: 24px; flex: none; border: 1.5px solid var(--muted); border-radius: 7px; }
 [aria-pressed="true"] > .tick { border-color: var(--hue); background: var(--hue); }
 [aria-pressed="true"] > .tick::after { content: ""; width: 6px; height: 11px; margin-top: -3px; border: solid var(--surface); border-width: 0 2.4px 2.4px 0; transform: rotate(45deg); }
 .dfoot { position: sticky; bottom: 0; padding: 10px 0 calc(12px + env(safe-area-inset-bottom)); background: var(--ground); }   /* always at hand: the list is longer than a phone */
@@ -1273,13 +1282,13 @@ canvas { max-width: 100%; }
 /* Analiza (analiza.js): after a solved sudoku, the solve replayed with its mistakes and long stops. */
 #solvedAnalysis, #solvedChallenge { width: 100%; margin-bottom: var(--gap); }
 #solved:not([class=""]) :is(#solvedAnalysis, #solvedChallenge) { display: none; }   /* the other games share the card */
-#analysis { width: min(94vw, 440px); max-height: 94dvh; padding: 18px 16px; border: 0; border-radius: 20px; background: var(--surface); color: var(--text); }
+#analysis { width: min(94vw, 440px); max-height: 94svh; padding: 18px 16px; border: 0; border-radius: 20px; background: var(--surface); color: var(--text); }
 #analysis::backdrop { background: rgb(0 0 0 / .45); }
 .ahead { display: flex; align-items: baseline; justify-content: space-between; gap: var(--gap); }
 .ahead h2 { margin: 0; font-size: 20px; }
 .ahead b { font-variant-numeric: tabular-nums; }
 #aSum { margin: 2px 0 12px; color: var(--muted); font-size: 14px; font-weight: 600; }
-.awrap { position: relative; width: min(100%, max(270px, 94dvh - 425px)); margin-inline: auto; }
+.awrap { position: relative; width: min(100%, max(270px, 94svh - 425px)); margin-inline: auto; }
 #aGrid i { color: var(--positive); }
 #aGrid i.g { color: var(--text); }
 #aGrid i.n { color: var(--pencil); font-size: 3.5cqi; font-weight: 600; }
@@ -1317,7 +1326,7 @@ canvas { max-width: 100%; }
 .anav { display: flex; gap: 8px; margin-bottom: 10px; }
 .anav button { flex: 1; min-height: 48px; }
 .anav button:disabled { opacity: .4; }
-.abox { height: 150px; overflow-y: auto; margin-bottom: 10px; padding: 12px; border-radius: var(--radius); background: var(--control); }
+.abox { height: 146px; overflow-y: auto; margin-bottom: 10px; padding: 12px; border-radius: var(--radius); background: var(--control); }
 .abox p { margin: 4px 0 0; font-size: 15px; line-height: 1.45; white-space: pre-line; }
 #aClose { width: 100%; min-height: 48px; }
 
@@ -1353,6 +1362,7 @@ canvas { max-width: 100%; }
 #inbox li[data-k] { padding: 8px 8px 8px 12px; border-radius: 16px; background: var(--surface); box-shadow: 0 0 0 1px var(--line), 0 6px 18px rgb(0 0 0 / .18); }
 #inbox .dav, #frList .dav { background: var(--hard); } #dInbox .dav { background: var(--surface); color: var(--text); }
 #inbox .who, #frList .who, #dInbox .who { display: flex; flex: 1; flex-direction: column; min-width: 0; line-height: 1.3; }
+#frList .who b, #dInbox .who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #dInbox small { font-size: 13px; }
 #inbox small, #frList small, #frSub { color: var(--muted); font-size: 13px; }
 #inbox button, #frList button, #dInbox button { min-height: 44px; padding: 0 14px; }
@@ -1439,8 +1449,8 @@ body:is([data-view="games"], [data-view="past"]) { max-width: none; }
 .xwoff #tileXw { display: none; }   /* Križaljke off (krizaljka.js) */
 #tileXw small { font-size: 12px; font-weight: 400; }
 .ico { position: relative; display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 13px; background: color-mix(in oklab, var(--c, var(--muted)) 20%, var(--surface)); color: var(--c); } .ico > svg { width: 34px; height: 34px; }
-.ok { position: absolute; right: -7px; top: -7px; display: none; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--positive); box-shadow: 0 0 0 2px var(--surface); } .full .ok { display: grid; }
-.ok svg { width: 14px; height: 14px; fill: none; stroke: var(--surface); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.ico .ok { position: absolute; right: -7px; top: -7px; display: none; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--positive); box-shadow: 0 0 0 2px var(--surface); } .full .ok { display: grid; }
+.ico .ok svg { width: 14px; height: 14px; fill: none; stroke: var(--surface); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .bars { display: flex; gap: 4px; height: 6px; } .bars i { width: 16px; border: 1.5px solid var(--dim); border-radius: 3px; } .bars i.on { border-color: var(--c); background: var(--c); }
 #past { width: 100%; max-width: 520px; margin: 0 auto; }
 @media (hover: hover) and (pointer: fine) {
@@ -1452,7 +1462,10 @@ body:is([data-view="games"], [data-view="past"]) { max-width: none; }
   #top { gap: 0; padding-top: 6px; } #top > button { position: relative; padding: 0; } #top .t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } #top .nbdg { position: absolute; top: 3px; right: 0; } #themes { left: 0; width: auto; }
   #hmain { padding: 0 0 12px; } .hhead { margin-bottom: 16px; font-size: 15px; } .hhead h1 { font-size: 32px; }
   #hcards, #hcards.solo { display: block; } #rank { display: none; }
-  #games { --w: clamp(150px, min(100vw - 126px, 100svh - 516px), 300px); }
+  /* --late, --in: the older day's note and the challenges take their height from the cards, so the page never scrolls (53px of air goes first). */
+  #games { --late: 0px; --in: 0px; --less: max(0px, var(--late) + var(--in) - 53px); --w: clamp(150px, min(100vw - 126px, 100svh - 516px - var(--less)), 300px); }
+  #games:has(#dayLate:not([hidden])) { --late: 76px; } #games:has(#inbox:not([hidden])) { --late: 0px; --in: 80px; } #games:has(#inbox.many) { --in: 98px; }
+  #games:has(#inbox:not([hidden])) #dayLate { display: none; }   /* both do not fit; the head still says "Raniji dan" */
   #homeDays { position: relative; display: flex; gap: 12px; margin: 0 calc(-1 * var(--gutter)); padding: 0 calc(50% - var(--w) / 2); overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; } #homeDays::-webkit-scrollbar { display: none; }
   .lc { flex: 0 0 var(--w); scroll-snap-align: center; } .lc.on, .lc:not(.on):has(.pick:hover) { box-shadow: none; }
   #menuDots { display: flex; justify-content: center; min-height: 32px; } #menuDots button { width: 44px; min-height: 32px; padding: 0; border: 0; background: none; }
@@ -1464,11 +1477,11 @@ body:is([data-view="games"], [data-view="past"]) { max-width: none; }
   .hmore:has(> #scanBtn:not([hidden])) { width: 100%; justify-content: space-between; } .hmore button { flex-direction: column; gap: 3px; min-height: 54px; padding: 0 5px; font-size: 13px; }
   #hstrip { position: sticky; bottom: 0; z-index: 3; gap: 0; margin: 0 calc(-1 * var(--gutter)); padding: 4px 8px calc(8px + env(safe-area-inset-bottom)); border-radius: 0; box-shadow: 0 -1px var(--line); }
   #hstrip > button { flex: 1 1 auto; gap: 4px; padding: 7px 2px 6px; font-size: 12px; letter-spacing: -.01em; }
-  #hstrip .ico { width: 40px; height: 40px; border-radius: 11px; } #hstrip .ico > svg { width: 28px; height: 28px; } .ok { width: 18px; height: 18px; } .ok svg { width: 11px; height: 11px; } .bars { gap: 3px; } .bars i { width: 10px; }
+  #hstrip .ico { width: 40px; height: 40px; border-radius: 11px; } #hstrip .ico > svg { width: 28px; height: 28px; } .ico .ok { width: 18px; height: 18px; } .ico .ok svg { width: 11px; height: 11px; } .bars { gap: 3px; } .bars i { width: 10px; }
 }
 @media (max-width: 640px) and (max-height: 700px) {   /* a small phone */
   #top { padding-top: 0; } .hhead { margin-bottom: 8px; font-size: 13px; } .hhead h1 { font-size: 26px; } .lc { padding: 10px; } .lc .nm { margin-bottom: 6px; } .lc .nm b { font-size: 17px; }
-  #games { --w: clamp(140px, 100svh - 434px, 260px); } .hbar { gap: 8px; } .hmore button { padding: 0 3px; font-size: 12px; letter-spacing: -.01em; } .stamp small { font-size: 11px; }
+  #games { --w: clamp(140px, 100svh - 434px - var(--less), 260px); } .hbar { gap: 8px; } .hmore button { padding: 0 3px; font-size: 12px; letter-spacing: -.01em; } .stamp small { font-size: 11px; }
 }
 /* a tablet upright: three cards in a row, Ljestvica under them; the title stays put from game to game */
 @media (min-width: 641px) and (max-width: 900px) {
