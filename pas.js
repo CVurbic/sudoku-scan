@@ -116,8 +116,7 @@ function pasGame(fresh) {
   if (fresh || !pg || pg.endedAt) { pg = { ...pFresh(pDeal('p' + Math.random())), hist: [] }; pSave(); }
   pOpenView('game');
 }
-$('tilePas').onclick = openPas;
-$('pasBack').onclick = () => go('games');
+$('pasBack').onclick = () => home('pas');
 
 const pCardHtml = (c, x, y, at, big) => {
   const r = P_RANK[pR(c)], s = P_SUIT[pS(c)], ix = `<span class="ix"><b>${r}</b><i>${s}</i></span>`;

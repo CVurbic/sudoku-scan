@@ -52,7 +52,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   assert.deepStrictEqual(await page.evaluate(() => [[...document.querySelectorAll('body, body *')].filter(e => getComputedStyle(e).touchAction === 'auto').map(e => e.id || e.tagName),
     [...document.querySelectorAll('input:not([type=checkbox], [type=range], [type=file], [readonly]), select:not(#xwLv), textarea')].filter(e => parseFloat(getComputedStyle(e).fontSize) < 16).map(e => e.id)]), [[], []], 'zoom: none on a double tap or a focused field');
   const pinch = v => page.evaluate(v => { go(v); const e = new Event('gesturestart', { cancelable: true }); dispatchEvent(e); return e.defaultPrevented; }, v);
-  assert.deepStrictEqual([await pinch('game'), await pinch('menu')], [true, false], 'zoom: no pinch on the sudoku screen only');
+  assert.deepStrictEqual([await pinch('game'), await pinch('games')], [true, false], 'zoom: no pinch on the sudoku screen only');
 
   // 0-keys. A computer keyboard: the cursor steps onto printed cells, wraps over the edge, stays after a digit;
   //         nothing happens under the veil, behind a dialog or off the board.
@@ -108,7 +108,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await page.evaluate(() => { pause(false); $('more').showModal(); });
   await press('ArrowRight');
   assert.strictEqual(await sel_(), null, 'keys: nothing behind a dialog');
-  await page.evaluate(() => { $('more').close(); go('menu'); });
+  await page.evaluate(() => { $('more').close(); go('games'); });
   await press('ArrowRight');
   assert.strictEqual(await sel_(), null, 'keys: nothing off the board');
   await page.evaluate(() => { clearBoard(); go('game'); });
@@ -118,41 +118,50 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   console.log('keys: arrows, digits, notes, Ctrl+Z, Esc; not under the veil, a dialog or off the board');
   await open(null);
 
-  // 0a. Theme: Igre's button goes Auto → Svijetla → Tamna → Auto; the choice is kept over a reload, its colours win
-  //     over the phone's (headless is light: Tamna must turn the ground dark), Auto gives the phone's back.
-  await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);   // a light phone, whatever this machine is
-  const theme = () => page.evaluate(() => [document.documentElement.dataset.theme || '', localStorage.theme || '', getComputedStyle(document.body).backgroundColor, themeBar.title]);
-  assert.deepStrictEqual(await theme(), ['', '', 'rgb(244, 243, 241)', 'Tema: Auto'], 'theme: Auto at first');
+  // 0a. Theme: a colour × Auto / Dan / Noć. Tema in the header opens the panel, a tap applies and leaves it open; Esc or a
+  //     tap beside closes it; kept over a reload; Auto follows the phone at once; ⋯ in a game has the same choice.
+  const phone = async v => { await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: v }]); await new Promise(r => setTimeout(r, 200)); };
+  await phone('light');   // a light phone, whatever this machine is
+  const theme = () => page.evaluate(() => { const d = document.documentElement; return [d.dataset.theme, d.dataset.when, d.dataset.n, getComputedStyle(d).backgroundColor, document.querySelector('meta[name=theme-color]').content].join(); });
+  const SAND = 'rgb(209, 202, 189),#d1cabd', NIGHT = 'rgb(50, 45, 37),#322d25';
+  assert.strictEqual(await theme(), 'pijesak,auto,dan,' + SAND, 'theme: Pijesak, Auto at first');
+  await phone('dark');
+  assert.strictEqual(await theme(), 'pijesak,auto,noc,' + NIGHT, 'theme: Auto follows the phone at once');
   await page.click('#themeBar');
-  assert.deepStrictEqual(await theme(), ['light', 'light', 'rgb(244, 243, 241)', 'Tema: Svijetla'], 'theme: Svijetla');
-  await page.click('#themeBar');
+  await page.click('#themes [data-w="dan"]');
+  assert.strictEqual(await theme(), 'pijesak,dan,dan,' + SAND, 'theme: Dan over a dark phone');
+  await page.click('#themes [data-t="menta"]');
+  assert.deepStrictEqual([await theme(), await page.evaluate(() => [themes.hidden, [...document.querySelectorAll('#themes [aria-pressed="true"]')].map(b => b.textContent).join()])],
+    ['menta,dan,dan,rgb(168, 215, 196),#a8d7c4', [false, 'Dan,Menta']], 'theme: Menta, the panel stays');
+  await page.keyboard.press('Escape');
+  assert.deepStrictEqual(await page.evaluate(() => [themes.hidden, document.activeElement.id]), [true, 'themeBar'], 'theme: Esc closes the panel');
+  await page.click('#themeBar'); await page.click('#menuTitle');
+  assert.strictEqual(await page.evaluate(() => themes.hidden), true, 'theme: a tap beside closes it');
   await page.reload();
-  assert.deepStrictEqual(await theme(), ['dark', 'dark', 'rgb(17, 17, 16)', 'Tema: Tamna'], 'theme: Tamna, kept over a reload');
-  await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }]);
-  await page.click('#themeBar');
-  assert.deepStrictEqual(await theme(), ['', '', 'rgb(17, 17, 16)', 'Tema: Auto'], 'theme: Auto follows the phone (dark)');
-  await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
-  await page.click('#themeBar');
-  assert.deepStrictEqual(await theme(), ['light', 'light', 'rgb(244, 243, 241)', 'Tema: Svijetla'], 'theme: Svijetla over the phone');
-  await page.click('#themeBar'); await page.click('#themeBar');   // back to Auto for the rest
-  // ⋯ → Tema: a tap on a pastel switches at once, the sheet stays open, the circle is checked; kept over a reload,
-  // light on a dark phone; Igre's button goes from a pastel to Auto.
+  assert.strictEqual(await theme(), 'menta,dan,dan,rgb(168, 215, 196),#a8d7c4', 'theme: kept over a reload');
   await page.evaluate(() => more.showModal()); await new Promise(r => setTimeout(r, 300));
-  await page.click('#themePick [data-t="menta"]');
-  assert.deepStrictEqual(await page.evaluate(() => [more.open, themePick.querySelector('[aria-checked="true"]').dataset.t, themeName.textContent]), [true, 'menta', 'Tema Menta + breskva'], 'theme: ⋯ → Tema picks Menta, sheet open');
-  assert.deepStrictEqual(await theme(), ['menta', 'menta', 'rgb(238, 247, 242)', 'Tema: Menta + breskva'], 'theme: Menta');
-  await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }]);
+  await page.click('#themePick [data-t="lavanda"]'); await page.click('#themePick [data-w="noc"]');
+  assert.deepStrictEqual([await theme(), await page.evaluate(() => more.open)], ['lavanda,noc,noc,rgb(46, 41, 67),#2e2943', true], 'theme: ⋯ → Tema');
+  // a theme picked before there was a night of each: the same look or the nearest
+  for (const [old, now] of [['', 'pijesak,auto'], ['light', 'pijesak,dan'], ['dark', 'pijesak,noc'], ['nebo', 'nebo,dan'], ['lnoc', 'lavanda,noc'], ['mnoc', 'menta,noc']]) {
+    await page.evaluate(o => { delete localStorage.themeWhen; localStorage.theme = o; }, old);
+    await page.reload();
+    assert.ok((await theme()).startsWith(now), `theme: the old "${old}" is ${now}`);
+  }
+  // Text on every ground and surface of every theme reads (4.5:1).
+  assert.deepStrictEqual(await page.evaluate(() => {
+    const c = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true }), probe = document.body.appendChild(document.createElement('i')), low = [];
+    const lum = v => { probe.style.color = /easy|medium|hard|--c-/.test(v) ? `color-mix(in oklab, var(${v}) 56%, var(--text))` : `var(${v})`;   // the stamp's ink
+      c.fillStyle = getComputedStyle(probe).color; c.fillRect(0, 0, 1, 1); const [r, g, b] = [...c.getImageData(0, 0, 1, 1).data].map(x => (x /= 255) <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+    for (const [t] of THEMES) for (const w of ['dan', 'noc']) { paintTheme(t, w); for (const [a, b] of [['--text', '--ground'], ['--muted', '--ground'], ['--muted', '--surface'], ['--on-primary', '--primary'], ['--positive', '--surface'], ['--gold', '--goldbg'], ...['--easy', '--medium', '--hard', '--c-sud', '--c-din', '--c-nit', '--c-min', '--c-pas', '--c-mj'].map(c => [c, '--surface'])]) { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p), k = (x + .05) / (y + .05); if (k < 4.5) low.push(`${t} ${w} ${a} ${b} ${k.toFixed(2)}`); } }
+    probe.remove();
+    return low;
+  }), [], 'theme: contrast');
+  await page.evaluate(() => { delete localStorage.theme; delete localStorage.themeWhen; });
+  await phone('light');
   await page.reload();
-  assert.deepStrictEqual(await theme(), ['menta', 'menta', 'rgb(238, 247, 242)', 'Tema: Menta + breskva'], 'theme: Menta kept, light on a dark phone');
-  await page.evaluate(() => more.showModal()); await new Promise(r => setTimeout(r, 300));
-  await page.click('#themePick [data-t="lnoc"]');
-  assert.deepStrictEqual(await theme(), ['lnoc', 'lnoc', 'rgb(28, 26, 36)', 'Tema: Pastelna noć'], 'theme: Pastelna noć');
-  await page.evaluate(() => more.close());
-  await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
-  await page.click('#themeBar');
-  assert.deepStrictEqual(await theme(), ['', '', 'rgb(244, 243, 241)', 'Tema: Auto'], 'theme: from a pastel, the button gives Auto');
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);   // no ripple before the cards: the tests read them at once (the ripple has its own test below)
-  console.log('theme: Auto → Svijetla → Tamna, kept, wins over the phone');
+  console.log('theme: 7 colours × Auto, Dan, Noć, from the header and ⋯, kept, old choices carried over, contrast');
 
   // 0b. Share: ⋯ → Podijeli gives a link (?s=) to this very sudoku; opened elsewhere (no history) it is a
   //     game with help; the address drops ?s; a broken link says so.
@@ -165,7 +174,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   assert.deepStrictEqual(await page.evaluate(() => [task.givens.join(''), task.random, game.hidden, location.search, gameName.textContent.startsWith('Nova igra · ')]),
     [PRINTED, true, false, '', true], 'shared link opens that sudoku as a game');
   await page.goto('http://localhost:8768/?s=zz');
-  assert.ok(await page.evaluate(() => !menu.hidden && /ne vodi/.test(msg.textContent)), 'broken link: menu + message');
+  assert.ok(await page.evaluate(() => view === 'games' && homeGame().g === 'sud' && /ne vodi/.test(msg.textContent)), 'broken link: home + message');
   // A daily's link: that day, its card on the level (solo); another day, a game like any link.
   await page.goto(await page.evaluate(l => l + `&d=${dayKey()}.2`, link));
   assert.deepStrictEqual(await page.evaluate(() => [task?.daily === dayKey(), task?.level, paused, view, location.search]), [true, 2, true, 'game', ''], 'shared daily today: on the board, under the veil');
@@ -236,9 +245,8 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await page.evaluate(() => remember(task.solution, task.givens, Array(81).fill(0)));
   assert.strictEqual((await hist()).length, 1, 'no duplicate');
   await page.click('#backBtn');
-  assert.deepStrictEqual(await page.evaluate(() => [menu.hidden, game.hidden, homeResume.hidden, historyAll.textContent]), [false, true, true, 'Povijest (1)'], 'menu: solved, so no Nastavi; in Povijest');
-  await page.click('#menuMore');
-  await page.click('#historyAll');
+  assert.deepStrictEqual(await page.evaluate(() => [view, menuTitle.textContent, homeResume.hidden]), ['games', 'Sudoku', true], 'home: solved, so no Zadnja igra');
+  await page.click('#tabPast');
   assert.strictEqual(await page.$eval('#historyList .hmeta b', b => b.textContent), 'Riješeno ✓');
   await page.click('#historyList .hrow');
   assert.deepStrictEqual([await page.evaluate(() => task.givens.join('')), await grid()], [PRINTED, solution], 'opened from history');
@@ -265,7 +273,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   assert.deepStrictEqual(await page.evaluate(i => [inputs[i].value, notes[i]], empty), ['', [3, 5]], 'undo: digit out, notes back');
   // Notes, drag: digit armed + notes on, a drag over empty cells of one row pencils it into each (and out again).
   const run = await page.evaluate(() => { for (let r = 0; r < 9; r++) { const c = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(j => r * 9 + j).filter(k => !task.givens[k] && !inputs[k].value); for (let j = 0; j + 2 < c.length; j++) if (c[j + 2] - c[j] === 2) return c.slice(j, j + 3); } });
-  const mid = k => page.evaluate(k => { const r = inputs[k].getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, k);
+  const mid = k => page.evaluate(k => { inputs[k].scrollIntoView({ block: 'center' }); const r = inputs[k].getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, k);   // its row may be scrolled off the top
   const dragRun = async () => { const [x0, y0] = await mid(run[0]), [x2, y2] = await mid(run[2]); await page.mouse.move(x0, y0); await page.mouse.down(); await page.mouse.move((x0 + x2) / 2, y0, { steps: 4 }); await page.mouse.move(x2, y2, { steps: 4 }); await page.mouse.up(); };
   await page.click('#padNotes');
   await page.evaluate(() => [...document.querySelectorAll('#pad button')].find(b => b.textContent === '1').click());
@@ -318,20 +326,20 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await page.reload();
   await page.waitForFunction(() => !document.getElementById('file').disabled, { timeout: 120000 });
   assert.deepStrictEqual(await page.evaluate(i => [task.random, inputs[i].classList.contains('wrong'), task.elapsed > 0, gameName.textContent, game.hidden], empty), [true, true, true, 'Nova igra · Lagano', false], 'game back after reload');
-  // ‹ Izbornik keeps the game: "Nastavi" brings it back as it was; the clock waits in the menu.
+  // ‹ Igre keeps the game: "Zadnja igra" brings it back as it was; the clock waits at home.
   const before = await grid();
   await page.click('#backBtn');
-  const menuNow = await page.evaluate(() => [homeResume.hidden, resumeText.textContent, historyAll.textContent]);
-  assert.ok(!menuNow[0] && /^Nova igra · Lagano · 1 od \d+ · \d+:\d\d$/.test(menuNow[1]) && menuNow[2] === 'Povijest (2)', 'menu: Nastavi, Povijest: ' + JSON.stringify(menuNow));
+  const menuNow = await page.evaluate(() => [homeResume.hidden, homeResume.title, saved().length]);
+  assert.ok(!menuNow[0] && /^Nova igra · Lagano · 1 od \d+ · \d+:\d\d$/.test(menuNow[1]) && menuNow[2] === 2, 'home: Zadnja igra, Povijest: ' + JSON.stringify(menuNow));
   const waited = await page.evaluate(() => task.elapsed);
   await new Promise(r => setTimeout(r, 1500));
-  assert.strictEqual(await page.evaluate(() => task.elapsed), waited, 'clock stops in the menu');
-  // A reload in the menu stays in the menu (the game waits behind Nastavi).
+  assert.strictEqual(await page.evaluate(() => task.elapsed), waited, 'clock stops at home');
+  // A reload at home stays there (the game waits behind Zadnja igra).
   await page.reload();
   await page.waitForFunction(() => !document.getElementById('file').disabled, { timeout: 120000 });
-  assert.deepStrictEqual(await page.evaluate(() => [menu.hidden, game.hidden, homeResume.hidden]), [false, true, false], 'reload in the menu: still the menu');
+  assert.deepStrictEqual(await page.evaluate(() => [view, homeResume.hidden]), ['games', false], 'reload at home: still home');
   await page.click('#homeResume');
-  assert.deepStrictEqual([await page.evaluate(() => game.hidden), await grid()], [false, before], 'Nastavi: the game as it was');
+  assert.deepStrictEqual([await page.evaluate(() => game.hidden), await grid()], [false, before], 'Zadnja igra: the game as it was');
   // Stuck (NUDGE_MS without a move, shortened here): the bubble out of Savjet, once per game; a tap puts it away.
   await page.evaluate(() => { NUDGE_MS = 1500; idle = 0; });
   await page.waitForFunction(() => !nudge.hidden, { timeout: 5000 });
@@ -363,7 +371,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await page.evaluate(() => solved.close());
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
   console.log('ripple: row, board, card after it');
-  console.log('game: tip, help, notes, undo, light, reload, menu (Nastavi, clock paused), stuck bubble once, techniques on the card, next one');
+  console.log('game: tip, help, notes, undo, light, reload, home (Zadnja igra, clock paused), stuck bubble once, techniques on the card, next one');
   await page.click('#backBtn');
 
   // 1a. Daily sudokus: for a date the same three puzzles on every run, each with one solution, easy < medium < hard.
@@ -383,11 +391,11 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   // A board in the menu: that daily on the board under the veil (no digits, ▶ Kreni); the clock waits for it.
   // Then solo: no help buttons, a clashing digit shows red but is not judged, the clock runs, solving shows time + streak.
   // The cards: Lagano in the middle first; another one is chosen, not opened; the button speaks of the one chosen; arrows too.
-  const cardNow = () => page.evaluate(() => [cardLvl, cardGo.textContent, [...homeDays.children].map(b => b.ariaCurrent).join()]);
+  const cardNow = () => page.evaluate(() => [cardLvl, cardGo.textContent, [...homeDays.querySelectorAll('.pick')].map(b => b.ariaCurrent).join()]);
   assert.deepStrictEqual(await cardNow(), [0, 'Igraj lagano', 'true,false,false'], 'cards: Lagano first');
-  await page.evaluate(() => homeDays.children[2].click());
+  await page.evaluate(() => homeDays.children[2].querySelector('.pick').click());
   await page.waitForFunction(() => cardLvl === 2);
-  assert.deepStrictEqual([await cardNow(), await page.evaluate(() => view)], [[2, 'Igraj teško', 'false,false,true'], 'menu'], 'cards: a tap beside chooses');
+  assert.deepStrictEqual([await cardNow(), await page.evaluate(() => view)], [[2, 'Igraj teško', 'false,false,true'], 'games'], 'cards: a tap beside chooses');
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
   assert.strictEqual(await page.evaluate(() => cardLvl), 0, 'cards: arrows');
@@ -408,7 +416,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await new Promise(r => setTimeout(r, 2200));
   assert.ok(await page.evaluate(() => daily.elapsed >= 1000 && nudge.hidden), 'daily: the clock runs, no stuck bubble');
   await page.click('#backBtn');
-  assert.deepStrictEqual(await page.evaluate(() => [homeResume.hidden, cardGo.textContent, cardLvl]), [true, 'Nastavi', 0], 'cards: a daily under way is on its card');
+  assert.deepStrictEqual(await page.evaluate(() => [homeResume.hidden, /^Nastavi, \d+:\d\d$/.test(cardGo.textContent), cardLvl]), [true, true, 0], 'cards: a daily under way is on its card');
   await page.click('#cardGo');   // Nastavi on today's daily: under the veil again ("Nastavi"); the clock stands
   const stood = await page.evaluate(() => daily.elapsed);
   await new Promise(r => setTimeout(r, 2200));
@@ -504,13 +512,16 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   assert.deepStrictEqual(podium, [['2.', 'p2', '2. od 6 danas', 'Q2 ispada s postolja', 3, '0'], ['1.', 'p1', '1. od 6 danas', 'Q0 pada s trona', 3, '1']], 'climb: the podium');
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
   await page.click('#solvedMenu');
-  // The stamp on each card: your place where solved (Lagano), else how many solved it; a tap on it says the gap and stays.
-  await page.waitForFunction(() => homeDays.querySelectorAll('.stamp').length === 3);
-  assert.deepStrictEqual(await page.evaluate(() => [...homeDays.children].map(c => c.querySelector('.stamp .txt').textContent)), ['7.od 7', '?1 riješilo', '?nitko još'], 'stamps: place, solved by');
-  assert.deepStrictEqual(await page.evaluate(() => { toCard(0, true); const c = homeDays.children[0]; c.querySelector('.stamp').dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    return [view, c.querySelector('.gap').classList.contains('on'), /^\+\d+:\d\d za: P0$/.test(c.querySelector('.gap').textContent), JSON.parse(localStorage.sudokuStamps)[`${dayKey()}/0`]]; }),
-    ['menu', true, true, 7], 'stamps: tap says the gap, seen once');
-  // The menu's Ljestvica: the strip's day, one level: top eight + you (marked where your own record says so),
+  // The stamp on each card: your place and time where solved (Lagano), else how many solved it; noted as seen. Beside them that
+  // card's Ljestvica: the first six, or five and you.
+  await page.waitForFunction(() => homeDays.querySelector('.stamp b').textContent === '7.', { timeout: 10000 });   // the times from before the game first, then the new ones
+  assert.deepStrictEqual(await page.evaluate(() => [...homeDays.children].map(c => c.querySelector('.stamp').textContent.replace(/\d+:\d\d$/, 'm:ss'))), ['7.m:ss', '?1 riješilo', '?još nitko'], 'stamps: place, solved by');
+  const rank = l => page.evaluate(l => { toCard(l, true); return [rankTitle.textContent, rankAll.hidden || rankAll.textContent, [...rankBox.querySelectorAll('li')].map(li => li.className + ':' + li.children[0].textContent + li.children[1].textContent).join(' ')]; }, l);
+  assert.deepStrictEqual(await rank(0), ['Ljestvica, lagano', 'Svih 7', 'first:1P0 :2P1 :2P2 :4P3 :5P4 me:7Chris'], 'home Ljestvica: five and you, last');
+  assert.deepStrictEqual(await rank(1), ['Ljestvica, srednje', true, 'first:1Chris'], 'home Ljestvica: the card chosen');
+  assert.deepStrictEqual([await rank(2), await page.evaluate(() => rankBox.textContent)], [['Ljestvica, teško', true, ''], 'Još nitko nije riješio. Budi prvi.'], 'home Ljestvica: nobody yet');
+  assert.strictEqual(await page.evaluate(() => { toCard(0, true); return JSON.parse(localStorage.sudokuStamps)[`${dayKey()}/0`]; }), 7, 'stamps: seen once');
+  // Ljestvica: the strip's day, one level: the top + you (marked where your own record says so),
   // medals on the podium; another level; yesterday from the strip. Under it, your places on the last 7 days.
   const ranks = () => page.evaluate(async () => { await showRanks();
     return [ranksDate.textContent === 'danas', ranksCount.textContent, [...ranksList.children].map(li => li.className + ':' + li.children[1].textContent).join(','),
@@ -549,28 +560,28 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
       [...lbList.children].map(li => li.className + ':' + li.firstChild.textContent).join(','), lbDb.length - sentBefore, !!dailyLate()[`${day}/0`], !dailyDone()[`${day}/0`],
       solvedShare.hidden, solvedLevel.textContent];
     solvedMenu.click();
-    return r.concat(dayStrip.children[STRIP - 2].querySelector('.marks i').className, homeDays.firstChild.querySelector('small').textContent.startsWith('↺'));
+    return r.concat(dayStrip.children[STRIP - 2].querySelector('.marks i').className, homeDays.firstChild.querySelector('.stamp').classList.contains('late'));
   });
   assert.deepStrictEqual(late, [true, true, true, 'Na vrijeme bio bi 2. od 3', 'p1:1,ghost:(2),p2:2', 2, true, true, true, 'Današnji', 'l', true],
     'yesterday\'s daily: yours only, "bio bi 2.", ghost row, on to today\'s; the strip marks it');
-  // Another day says so, and all solved: back to today's; today all solved: a new game at the card's level.
+  // Another day says so, and all solved: back to today's; today all solved: on to the next game.
   const ends = await page.evaluate(() => {
     const was = localStorage.sudokuDays, y = dayOn, all = [0, 1, 2].map(() => ({ givens: '0'.repeat(81), values: '1'.repeat(81), elapsed: 9000, solvedAt: 1 }));
     localStorage.sudokuDays = JSON.stringify({ ...JSON.parse(was), [y]: all, [dayKey()]: all });
-    showMenu();
-    const r = [menuTitle.textContent, cardGo.textContent];
+    drawHome();
+    const r = [dayLate.hidden, cardGo.textContent];
     cardGo.click();
-    r.push(menuTitle.textContent, dayOn === dayKey(), cardGo.textContent);
+    r.push(dayLate.hidden, dayOn === dayKey(), cardGo.textContent);
     localStorage.sudokuDays = was;
-    showMenu();
+    drawHome();
     return r.concat(cardLvl, cardGo.textContent);   // Lagano solved above
   });
-  assert.deepStrictEqual(ends, ['Raniji sudoku', 'Današnji sudoku', 'Današnji sudoku', true, 'Nova igra, lagano', 1, 'Igraj srednje'], 'cards: what comes after');
+  assert.deepStrictEqual(ends, [false, 'Današnji sudoku', true, true, 'Dalje: Dinango', 1, 'Igraj srednje'], 'cards: what comes after');
   await page.evaluate(() => { toCard(1, true); ranksBtn.click(); });
   assert.deepStrictEqual(await page.evaluate(() => [view, rankLvl, ranksDate.textContent]), ['lead', 1, 'danas'], 'Ljestvica: at the card\'s level');
   await page.click('#leadBack');
   await page.evaluate(() => { dayOn = dayKey(); days = readDay(); });
-  console.log(`daily: same puzzles per date, levels ${gen.diffs.join("/")}%, on the board under the veil + Kreni, solo, duplicates only, clock (stands under the veil, ‖ pauses), "${card[1]}"; board: name once, top five + you, offline queue; menu Ljestvica: days, levels; typed in again → the daily`);
+  console.log(`daily: same puzzles per date, levels ${gen.diffs.join("/")}%, on the board under the veil + Kreni, solo, duplicates only, clock (stands under the veil, ‖ pauses), "${card[1]}"; board: name once, top five + you, offline queue; Ljestvica: days, levels; typed in again → the daily`);
 
   // 1c. "Vježbaj tehnike": every sudoku of drills.js, shuffled, needs each of its techniques and no other; the page
   //     (at most two), straight to the technique with notes, Savjet, restart, history, solved → another; from the start;
@@ -592,9 +603,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
       return [combos.length, Object.keys(DRILLS).length, bad];
     });
     assert.deepStrictEqual(bad, [21, 21, []], 'drills: each sudoku needs just its techniques');
-    await p.evaluate(() => go('menu'));
-    await p.click('#menuMore');
-    await new Promise(r => setTimeout(r, 300));
+    await p.evaluate(() => home('sud'));
     await p.click('#drillBtn');
     assert.deepStrictEqual(await p.evaluate(() => [view, drillGo.textContent, drill.straight]), ['drill', 'Kreni: Kliješta', true], 'drill page: Y-Wing chosen first');
     for (const k of ['pair', 'xWing']) await p.evaluate(k => document.querySelector(`[data-tech="${k}"]`).click(), k);
@@ -638,7 +647,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
     await p.click('#drillFrom button:last-child');
     await p.click('#drillGo');
     assert.deepStrictEqual(await p.evaluate(() => [task.from === undefined, task.values === task.givens.join(''), notes.flat().length]), [true, true, 0], 'drill: from the start');
-    await p.evaluate(() => { go('menu'); newLevels.children[0].click(); });
+    await p.evaluate(() => { home('sud'); newLevels.children[0].click(); });
     await p.waitForFunction(() => task?.random && !task.drill && view === 'game');
     assert.ok(await p.evaluate(() => /^U sudokuu:Jedino mjesto/.test(techs.textContent) && solvedNext.textContent === 'Nova igra'), 'Nova igra: its techniques listed');
     await ctx.close();
@@ -701,8 +710,8 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   console.log(`X-Wing, Y-Wing: explained in parts with Dalje, marks and lines, the bubble under the board; answer right`);
 
   // 1d. Tango: a fresh start is Igre. The dailies are three boards per date (Lagano, Srednje, Teško: one solution each,
-  //     finished by Savjet's steps alone, with none / 1-3 / 4+ steps needing a whole line), solo; the tile opens the
-  //     Dinango page; three alike turn red; solved → the card (Igre, the next level, share), the tile and Povijest.
+  //     finished by Savjet's steps alone, with none / 1-3 / 4+ steps needing a whole line), solo; the strip shows
+  //     Dinango's cards; three alike turn red; solved → the card (Igre, the next level, share), the tile and Povijest.
   //     Then Nova igra at a level with Savjet: a wrong cell first, then every step right to the end.
   await open(null);
   assert.strictEqual(await page.evaluate(() => view), 'games', 'start: Igre');
@@ -722,9 +731,10 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   }).filter(r => r !== 'true,true,true,true,true')), [], 'nit: same board per date, a full path, one solution, 7-12 knots, fast');
   console.log('nit: a board per date, the path over every cell, one way only');
   await page.click('#tileTango');
-  assert.deepStrictEqual(await page.evaluate(() => [view, tDailyCount.textContent, tDays.children.length, tDays.firstChild.classList.contains('next'), tDays.querySelectorAll('svg svg').length, tNews.children.length]),
-    ['tmenu', '0 od 3', 3, true, 0, 3], 'tango: the tile opens the Dinango page, three dailies (dots, no eggs or dinos), Nova igra at three levels');
-  await page.evaluate(() => tDays.firstChild.click());
+  assert.deepStrictEqual(await page.evaluate(() => [view, menuTitle.textContent, homeDays.children.length, cardGo.textContent, tileTango.ariaCurrent, scanBtn.hidden, menuDate.textContent.endsWith('Riješeno 0 od 12')]),
+    ['games', 'Dinango', 3, 'Igraj lagano', 'true', true, true], 'tango: the strip shows its three cards, no sudoku tools');
+  await page.click('#cardGo');
+  await page.waitForFunction(() => view === 'tango');
   assert.deepStrictEqual(await page.evaluate(() => [view, tangoName.textContent, tHintBtn.hidden]), ['tango', 'Dinango · Lagano', true], 'tango daily: solo');
   const three = await page.evaluate(() => { const L = T_LINES.find(L => L.slice(0, 3).every(k => tg.giv[k] < 0)).slice(0, 3); L.forEach(k => tCells[k].click()); return L; });
   assert.strictEqual(await page.evaluate(k => tCells[k].classList.contains('bad'), three[2]), false, 'tango: the cell just tapped is not red yet');
@@ -735,13 +745,14 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   assert.deepStrictEqual(await page.evaluate(() => [solved.open, /^Lagano · \d+:\d\d · 1 dan zaredom$/.test(solvedText.textContent), solvedMenu.textContent, solvedLevel.textContent, solvedShare.textContent, lbHead.textContent]),
     [true, true, 'Igre', 'Srednje', 'Podijeli rezultat', 'Upiši se na današnju ljestvicu'], 'tango solved: the card, on to Srednje');
   await page.click('#solvedMenu');
-  assert.deepStrictEqual(await page.evaluate(() => [view, tileTango.lastChild.textContent]), ['games', 'Dnevni 1 od 3'], 'tango: the tile says one of three');
+  assert.deepStrictEqual(await page.evaluate(() => [view, menuTitle.textContent, tileTango.ariaLabel, tileTango.querySelectorAll('.bars .on').length]), ['games', 'Dinango', 'Dinango, riješeno 1 od 3', 1], 'tango: ‹ Igre is its cards, the strip says one of three');
   await page.click('#tabPast');
   assert.strictEqual(await page.$$eval('#tangoPast li', x => x.length), 1, 'tango: in Povijest');
   await page.click('#tabGames');
   await page.click('#tileTango');
-  assert.deepStrictEqual(await page.evaluate(() => [tDailyCount.textContent, tDays.firstChild.className, tDays.children[1].classList.contains('next')]), ['1 od 3', 'key board solved', true], 'tango page: Lagano solved, Srednje next');
-  await page.evaluate(() => tNews.children[1].click());
+  assert.deepStrictEqual(await page.evaluate(() => [cardLvl, cardGo.textContent, !!homeDays.firstChild.querySelector('.sol')]), [1, 'Igraj srednje', true], 'tango cards: Lagano solved with its Rješenje, Srednje next');
+  await page.click('#newBtn');
+  await page.evaluate(() => newLevels.children[1].click());
   assert.deepStrictEqual(await page.evaluate(() => [tangoName.textContent, tHintBtn.hidden, tg.lv]), ['Nova igra · Srednje', false, 1], 'tango game: at Srednje, with Savjet');
   await page.evaluate(() => { const k = tg.values.findIndex(v => v < 0); tCells[k].click(); if (tg.sol[k] === 0) tCells[k].click(); });
   await page.click('#tHintBtn');
@@ -756,13 +767,15 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   assert.deepStrictEqual(await page.evaluate(() => [solvedNext.hidden, solvedShare.hidden, getComputedStyle(solvedDino).display !== 'none', solvedFor.textContent, getComputedStyle(document.querySelector('#solved .tick')).display]),
     [false, true, true, '♥ za U', 'none'], 'tango game: then the card, the little dino and U\'s line, Nova igra');
   await page.click('#solvedMenu');
-  console.log('tango: Igre first, three boards per date (unique, Savjet finishes them, line steps by level), the Dinango page, solo daily, red rules, card → next level, tile, Povijest, game at a level with Savjet');
+  console.log('tango: Igre first, three boards per date (unique, Savjet finishes them, line steps by level), its cards, solo daily, red rules, card → next level, strip, Povijest, game at a level with Savjet');
 
   // 1d2. Nit: the tile opens today's board, the thread starts on 1. A drag (the mouse as a finger, cells skipped
   //      by a fast move walked one by one) draws it; a knot out of turn stops it; a tap on it takes it back, a drag
   //      only within the piece since the last knot; Poništi undoes a drag; the whole path solves it → the knots pop, the card, the tile says ✓.
   await page.click('#tabGames');
   await page.click('#tileNit');
+  await page.click('#cardGo');
+  await page.waitForFunction(() => view === 'nit');
   assert.deepStrictEqual(await page.evaluate(() => [view, nitName.textContent, ng.date === dayKey(), ng.line.length]), ['nit', 'Nit · dnevni', true, 1], 'nit: the daily on 1');
   const nCell = k => page.evaluate(k => { const r = nb.getBoundingClientRect(), u = r.width / 380; return [r.left + (40 + k % 6 * 60) * u, r.top + (40 + (k / 6 | 0) * 60) * u]; }, k);
   const nDrag = async (cells, steps = 3) => {
@@ -783,13 +796,13 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   assert.strictEqual(await nLine(), nPath.slice(0, 10).join(), 'nit: a tap on the thread takes it back');
   // A drag can't cross a piece between two knots, only the piece since the last one; a tap or Backspace can.
   assert.deepStrictEqual(await page.evaluate(() => {
-    const was = ng.line, p2 = ng.path.indexOf(ng.knots[1]);
+    const was = ng.line, at = ng.knots.map(k => ng.path.indexOf(k)), p2 = at.find((p, i) => i && at[i + 1] > p + 2);   // a knot with room after it (30. 12. the 3 is right by the 2)
     ng.line = ng.path.slice(0, p2 + 3);
     const r = [nTo(ng.path[p2 - 1]), ng.line.length - p2, nTo(ng.path[p2 + 1]), ng.line.length - p2];
     ng.line = ng.path.slice(0, p2 + 3);
     r.push(nTo(ng.path[p2 - 1], true), ng.line.length - p2);
     ng.line = ng.path.slice(0, p2 + 3);
-    r.push(nTo(ng.path[p2]), nTo(ng.path[p2 - 1]), ng.line.length - p2);   // back to 2, on into 1→2
+    r.push(nTo(ng.path[p2]), nTo(ng.path[p2 - 1]), ng.line.length - p2);   // back to that knot, on into the piece before
     ng.line = was;
     return r;
   }), [false, 3, true, 2, true, 0, true, true, 0], 'nit: a fixed piece stops a drag, a tap goes back, back on a knot opens the piece before');
@@ -801,7 +814,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
     solvedShare.hidden, solvedShare.textContent, lboard.hidden, lbHead.textContent, lbNow.level, shareMsg.text.split('\n')[0].startsWith('Nit · ')]),
     [true, true, true, 'Igre', true, true, false, 'Podijeli', false, 'Upiši se na današnju ljestvicu', 4, true], 'nit solved: knots pop, the card with Ljestvica (level 4) and Podijeli');
   await page.click('#solvedMenu');
-  assert.deepStrictEqual(await page.evaluate(() => [view, tileNit.lastChild.className, /^✓ \d+:\d\d · 1 dan$/.test(tileNit.lastChild.textContent)]), ['games', 'solved', true], 'nit: the tile says solved');
+  assert.deepStrictEqual(await page.evaluate(() => [view, tileNit.classList.contains('full'), /^Dalje: /.test(cardGo.textContent)]), ['games', true, true], 'nit: the strip says solved, on to the next game');
   await page.click('#tabPast');
   assert.deepStrictEqual(await page.evaluate(() => [nitPast.children.length, nitPastTitle.hidden, tangoPast.children.length]), [1, false, 1], 'nit: in Povijest, beside Dinango');
   await page.click('#tabGames');
@@ -843,6 +856,8 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
       [a.start, ...mNear(a.start, w, h)].every(k => !a.mines.includes(k)), g.open.length >= 9 && !g.hits.length].join();
   })).filter(r => r !== 'true,true,true,true')), [], 'mino: same board per date, its size and mines, none at the start, an opening');
   await page.click('#tileMino');
+  await page.click('#cardGo');
+  await page.waitForFunction(() => view === 'mino');
   assert.deepStrictEqual(await page.evaluate(() => [view, minoName.textContent, mg.date === dayKey(), mg.w, mg.h, mg.mines.length, mg.open.includes(mg.start), mb.children.length, minoLeft.textContent]),
     ['mino', 'Minolovac · Lagano', true, 9, 12, 16, true, 108, '16'], 'mino: the daily, opened at the start');
   const mAtCell = k => page.evaluate(k => { const r = mb.children[k].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, k);
@@ -902,7 +917,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await page.setViewport({ width: 800, height: 600 });
   await page.waitForFunction(() => mb.style.getPropertyValue('--w') === '10');
   await page.evaluate(() => go('games'));
-  assert.deepStrictEqual(await page.evaluate(() => [tileMino.lastChild.textContent, tileMino.lastChild.className]), ['Dnevni 1 od 3', ''], 'mino: the tile says 1 of 3');
+  assert.deepStrictEqual(await page.evaluate(() => [tileMino.ariaLabel, tileMino.classList.contains('full')]), ['Minolovac, riješeno 1 od 3', false], 'mino: the strip says 1 of 3');
   await page.click('#tabPast');
   assert.deepStrictEqual(await page.evaluate(() => [minoPast.children.length, minoPastTitle.hidden, minoPast.querySelector('small').textContent.startsWith('Lagano · ')]), [1, false, true], 'mino: in Povijest');
   await page.click('#tabGames');
@@ -936,6 +951,8 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   }), [true, true, '1234567', 24, true, false, false, true, false, true, 1, true, 3, true, 0, true, true, true, true, true, true, false, true, '3:41', '31/52 · 4:12'],
     'pas: the deal, the rules, the daily solved and the same each time, stuck, the board number');
   await page.click('#tilePas');
+  await page.click('#cardGo');
+  await page.waitForFunction(() => view === 'pas');
   assert.deepStrictEqual(await page.evaluate(() => [view, pasName.textContent, pg.date === dayKey(), pasEnd.hidden, pasUndo.hidden, pasHint.hidden, pasNew.hidden, pt.querySelectorAll('.pc').length, pasCards.firstChild.textContent]),
     ['pas', 'Pasijans · dnevni', true, false, true, true, true, 29, '0'], 'pas: the daily: Završi only, 28 cards and the stock');
   const pAt = sel => page.evaluate(sel => { const r = pt.querySelector(sel).getBoundingClientRect(); return [r.left + r.width / 2, r.top + 12]; }, sel);
@@ -965,7 +982,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
     lbNow.level, lbNow.ms >= 52 * P_HOUR, solvedShare.hidden, solvedNext.hidden, shareMsg.text.split('\n')[1].startsWith('0/52 · ')]),
     [true, 'Kraj igre', true, true, 6, true, false, true, true], 'pas: Završi ends the daily: the cards up, then the time (level 6)');
   await page.click('#solvedMenu');
-  assert.deepStrictEqual(await page.evaluate(() => [view, solvedTitle.textContent, tilePas.lastChild.className, /^✓ 0\/52 · \d+:\d\d · 1 dan$/.test(tilePas.lastChild.textContent)]), ['games', 'Riješeno!', 'solved', true], 'pas: the tile; the card titled as before for the others');
+  assert.deepStrictEqual(await page.evaluate(() => [view, solvedTitle.textContent, tilePas.classList.contains('full'), homeDays.querySelector('.stamp small').textContent, homeDays.querySelector('.sol')]), ['games', 'Riješeno!', true, '0/52', null], 'pas: the strip, the cards laid on the stamp; the card titled as before for the others');
   await page.click('#tabPast');
   assert.deepStrictEqual(await page.evaluate(() => [pasPast.children.length, pasPastTitle.hidden, /^0 od 52 · \d+:\d\d ✓$/.test(pasPast.querySelector('b').textContent)]), [1, false, true], 'pas: in Povijest');
   await page.click('#tabGames');
@@ -1031,6 +1048,8 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   //      tiles, the same spots); a reload goes on; solved → card (level 7, the help shown), tile, Povijest. Nova igra:
   //      Brzi (72) free of fines; Kornjača small on this screen: Povećaj makes it 44 wide.
   await page.click('#tileMj');
+  await page.click('#cardGo');
+  await page.waitForFunction(() => view === 'mj');
   assert.deepStrictEqual(await page.evaluate(() => [view, mjName.textContent, jg.date === dayKey(), mjNew.hidden, mjb.querySelectorAll('.mt').length, mjLeft.textContent, mjUndo.disabled, mjUndo.lastChild.textContent, mjMix.lastChild.textContent]),
     ['mj', 'Mahjong · dnevni', true, true, 144, '0/72', true, '+10 s', '+60 s'], 'mj: the tile opens the daily');
   const jAt = i => page.evaluate(i => { const r = mjEls[i].querySelector('.f').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, i);
@@ -1061,7 +1080,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   assert.deepStrictEqual(await page.evaluate(() => [!!jg.solvedAt, lbNow.level, lbNow.ms === jg.elapsed, /^Riješeno za \d+:\d\d \(pomoć \+1:40\) · 1 dan zaredom$/.test(solvedText.textContent), solvedShare.hidden, solvedNext.hidden, shareMsg.text.startsWith('Mahjong · ')]),
     [true, 7, true, true, false, true, true], 'mj: solved → the card (level 7, the help shown)');
   await page.click('#solvedMenu');
-  assert.deepStrictEqual(await page.evaluate(() => [view, tileMj.lastChild.className, /^✓ \d+:\d\d · 1 dan$/.test(tileMj.lastChild.textContent)]), ['games', 'solved', true], 'mj: the tile');
+  assert.deepStrictEqual(await page.evaluate(() => [view, tileMj.classList.contains('full')]), ['games', true], 'mj: the strip');
   await page.click('#tabPast');
   assert.deepStrictEqual(await page.evaluate(() => [mjPast.children.length, mjPastTitle.hidden, /^Riješeno za \d+:\d\d ✓$/.test(mjPast.querySelector('b').textContent)]), [1, false, true], 'mj: in Povijest');
   await page.click('#tabGames');
@@ -1097,8 +1116,8 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
         : r.postData().includes('savjeti') ? JSON.stringify({ savjeti: XW.map(w => 'Savjet za ' + w.length) })
         : JSON.stringify({ tema: 'Knjigovodstvo', pojmovi: XW.map(w => ({ slova: w.match(/LJ|NJ|DŽ|./gu), trag: 'Trag ' + w.length })) }) });
   page.on('request', xwRoute);
-  // Off (Chris, 19. 11.): no tile, rail entry or Danas card; xwBack = '1' brings them back for the rest.
-  assert.deepStrictEqual(await page.evaluate(() => [XW_OFF, getComputedStyle(tileXw).display, getComputedStyle(document.querySelector('#rail [data-v="xw"]')).display]), [true, 'none', 'none'], 'xw: off');
+  // Off (Chris, 19. 11.): not in the strip; xwBack = '1' brings them back for the rest.
+  assert.deepStrictEqual(await page.evaluate(() => [XW_OFF, getComputedStyle(tileXw).display]), [true, 'none'], 'xw: off');
   await page.evaluate(() => { localStorage.xwBack = '1'; });
   await page.reload();
   await page.click('#tileXw');
@@ -1120,8 +1139,9 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   assert.strictEqual(await page.evaluate(() => xwSide.textContent.startsWith('1 od ')), true, 'xw: a word typed is solved');
   await page.evaluate(() => { for (let i = xw.sel.cells.length; i--;) [...xwKb.querySelectorAll('button')].find(b => b.textContent === 'Đ').click(); });
   assert.ok(await page.evaluate(() => document.querySelectorAll('#xg .bad').length > 0), 'xw: a wrong full word is red');
+  const xwWas = await page.evaluate(() => xwSide.textContent);   // the wrong word may cross the solved one and undo it
   await page.reload();
-  assert.deepStrictEqual(await page.evaluate(() => [view, xwSide.textContent.startsWith('1 od ')]), ['xwplay', true], 'xw: a reload goes on');
+  assert.deepStrictEqual(await page.evaluate(() => [view, xwSide.textContent]), ['xwplay', xwWas], 'xw: a reload goes on');
   assert.deepStrictEqual(await page.evaluate(() => {
     for (const w of xw.words) w.cells.forEach((ch, j) => { xw.sel = w; xw.k = w.at[j]; xwPut(ch); });   // cell by cell: the cursor skips filled ones
     return [xwDone.hidden, xwKb.hidden, xwDoneT.textContent, xwDoneS.textContent.endsWith('· 1 savjet'), xwNextLv.textContent, !!xwDoneSt.querySelector('.stairs .grow')];
@@ -1170,28 +1190,39 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await page.setRequestInterception(false);
   console.log('križaljke: topic from the server, levels (Lagano small and easy, Srednje, Teško checked at the end), Savjet, NJ as one cell, keys, red wrong word, reload, done → next level, tile');
 
-  // 1f. A big screen: the rail and Danas; a game folds the rail, leaving it opens it again; the fold is kept.
+  // 1f. Igre on every size: nothing past the edge, the cards, Ljestvica and the button on the first screen, the strip whole;
+  //     the header leads to Povijest and back; "Sve riješeno" keeps the cards and offers Nova igra.
+  const fits = [];
+  await page.evaluate(() => document.body.classList.add('xwoff'));   // as it is for everyone now
+  for (const [w, h] of [[1920, 1080], [1440, 900], [1280, 720], [1024, 768], [820, 1180], [768, 1024], [430, 932], [390, 844], [375, 667], [360, 640], [320, 568]]) {
+    await page.setViewport({ width: w, height: h });
+    for (const g of ['sud', 'din', 'nit', 'min', 'pas', 'mj']) fits.push(await page.evaluate(g => {
+      home(g);
+      const strip = hstrip.getBoundingClientRect(), wide = document.documentElement.scrollWidth - innerWidth, go = cardGo.getBoundingClientRect().bottom, cut = [...hstrip.children].some(b => b.scrollWidth > b.clientWidth + 7);   // 7: the ✓ hangs over its picture
+      const side = innerWidth > 640 && getComputedStyle(rank).display === 'none' || innerWidth <= 640 && getComputedStyle(ranksBtn).display === 'none';
+      return wide > 0 || innerHeight >= 640 && document.documentElement.scrollHeight > innerHeight || strip.bottom > innerHeight + 1 || strip.right > innerWidth + 1 || go > strip.top || cut || side ? `${innerWidth}x${innerHeight} ${g}: ${[wide, strip.bottom, go, strip.top, cut, side]}` : '';
+    }, g));
+  }
+  assert.deepStrictEqual(fits.filter(Boolean), [], 'home: fits at every size, every game');
+  await page.evaluate(() => document.body.classList.remove('xwoff'));
   await page.setViewport({ width: 1440, height: 900 });
-  await page.evaluate(() => { localStorage.removeItem('railMini'); go('games'); });
-  assert.deepStrictEqual(await page.evaluate(() => [getComputedStyle(rail).display, getComputedStyle(tabs).display, gSud.querySelectorAll('.glv i').length, dXw.textContent.includes('Knjigovodstvo'), /^✓ \d+:\d\d$/.test(gNit.querySelector('.gbadge').textContent), getComputedStyle(document.querySelector('.dcards')).gridTemplateColumns.split(' ').length, gMino.querySelector('.gbadge').textContent + ' · ' + gMino.querySelectorAll('.glv i').length, [...document.querySelectorAll('.gcard svg')].length, getComputedStyle(gNit).display]),
-    ['flex', 'none', 3, true, true, 6, '1 od 3 · 3', 6, 'flex'], 'rail: shown, no tab bar, Danas: a card per game with its picture, Nit solved in the badge, Minolovac 1 of 3 with its bars (three cards a row)');
-  // every card's podium: three steps, loaded or not, ending on one line in a row
-  await page.mouse.move(0, 0);   // no card lifted by hover
-  await new Promise(r => setTimeout(r, 300));
-  await page.waitForFunction(() => [...document.querySelectorAll('.gcard .podium')].every(p => p.children.length === 3), { timeout: 15000 });
-  assert.ok(await page.evaluate(() => { const rows = {}; for (const c of document.querySelectorAll('.gcard')) (rows[Math.round(c.getBoundingClientRect().top)] ??= new Set()).add(Math.round(c.querySelector('.podium').getBoundingClientRect().bottom)); return Object.values(rows).every(b => b.size === 1); }), 'Danas: the podiums of a row end on one line');
-  await page.evaluate(() => gNit.click());
-  assert.strictEqual(await page.evaluate(() => view), 'nit', 'Danas: a solved card opens Nova igra');
-  await page.evaluate(() => go('games'));
-  await page.evaluate(() => rail.querySelector('[data-v="tango"]').click());   // not by position: the rail is still animating its width
-  assert.deepStrictEqual(await page.evaluate(() => [view, document.body.classList.contains('railmini')]), ['tmenu', false], 'rail: Dinango opens its page');
-  await page.evaluate(() => tDays.firstChild.click());
-  assert.deepStrictEqual(await page.evaluate(() => [view, document.body.classList.contains('railmini')]), ['tango', true], 'rail: a game folds it');
-  await page.evaluate(() => rail.querySelector('[data-v="games"]').click());
-  assert.strictEqual(await page.evaluate(() => document.body.classList.contains('railmini')), false, 'rail: open again after the game');
-  await page.evaluate(() => $('railFold').click());
-  await page.reload();
-  assert.deepStrictEqual(await page.evaluate(() => [document.body.classList.contains('railmini'), rail.querySelector('[aria-current]').dataset.v]), [true, 'games'], 'rail: the fold is kept');
+  await page.click('#tabPast');
+  assert.deepStrictEqual(await page.evaluate(() => [view, tabPast.ariaCurrent, $('top').hidden]), ['past', 'page', false], 'header: Povijest');
+  await page.click('#tabGames');
+  assert.deepStrictEqual(await page.evaluate(() => [view, homeAll[HOME.indexOf(homeGame())] < homeGame().board.length]), ['games', true], 'header: Igre, at a game with something left');
+  await page.evaluate(() => openTango(1));
+  assert.ok(await page.evaluate(() => $('top').hidden), 'header: not over a game');
+  await page.click('#tangoBack');
+  assert.strictEqual(await page.evaluate(() => homeGame().g), 'din', 'a game leads back to its cards');
+  assert.deepStrictEqual(await page.evaluate(() => {   // all twelve solved
+    const was = HOME.map(G => G.today);
+    HOME.forEach(G => G.today = () => G.board.map(() => ({ solvedAt: 1, elapsed: 60000, givens: '0'.repeat(81), values: '1'.repeat(81) })));
+    drawHome();
+    const r = [menuDate.textContent.startsWith('Sve riješeno'), homeDays.children.length, cardGo.textContent, newBtn.hidden, hstrip.querySelectorAll('.full').length];
+    HOME.forEach((G, i) => G.today = was[i]);
+    drawHome();
+    return r;
+  }), [true, 3, 'Nova igra', true, 6], 'home: all solved, the cards stay');
   // The crossword on a big screen: every clue beside the grid, arrows, Tab, space, a clicked clue, N then J → NJ in one cell.
   await page.evaluate(() => xwNew('knjigovodstvo'));
   assert.deepStrictEqual(await page.evaluate(() => [xwA.children.length + xwD.children.length === xw.words.length, getComputedStyle(xwKb).display, getComputedStyle(xwA.parentNode).display]),
@@ -1211,9 +1242,8 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
     return xw.g.fill[w.at[j]];
   }), 'NJ', 'xw big: N then J is NJ in one cell');
   await page.evaluate(() => go('games'));
-  await page.evaluate(() => localStorage.removeItem('railMini'));
   await page.setViewport({ width: 800, height: 600 });
-  console.log('rail: from 1100px, Danas, folds in a game, the fold kept');
+  console.log('home: fits at eleven sizes with every game, header, backs, all solved; crossword on a big screen');
 
   // 2. Handwritten progress: every entry is right, so nothing may be flagged wrong.
   const hwSolution = await page.evaluate(g => solve([...g].map(Number))[0].join(''), HW_GIVENS);
@@ -1611,7 +1641,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   assert.deepStrictEqual(await q.evaluate(() => calls.find(c => c[1] === 'rpc/befriend')?.[2]), { other: U(1), my_name: 'a', other_name: 'Chris' }, 'izazov po računu: the link made friends');
   await q.evaluate(() => go('games'));
   await q.waitForSelector('#inbox .go', { visible: true });
-  assert.deepStrictEqual(await q.evaluate(() => [...document.querySelectorAll('[data-new]')].map(e => e.hidden || e.textContent).join()), '1,1,1,1', 'izazov po računu: the number on every way there');
+  assert.deepStrictEqual(await q.evaluate(() => [...document.querySelectorAll('[data-new]')].map(e => e.hidden || e.textContent).join()), '1', 'izazov po računu: the number on Izazovi');
   // Two or more on Igre stack up: the front one works, a tap on the stack unfolds it, Escape folds it.
   const stack = () => q.evaluate(() => [$('inbox').classList.contains('open'), [...$('inbox').querySelectorAll('li[data-k]')].map(li => +li.inert).join()]);
   await q.evaluate(() => { window.was = inboxRows; inboxRows = [...was, { ...was[0], id: 'two' }]; inboxShow(); });
@@ -1631,7 +1661,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await q.evaluate(u => { duel.foe = null; duelHear({ id: 'zzzzzz', u, name: 'Ana', round: duel.round, level: duel.level, givens: duel.givens.join('') }); }, U(3));
   await q.waitForFunction(u => calls.some(c => c[1] === 'rpc/befriend' && c[2].other === u && c[2].other_name === 'Ana'), { timeout: 10000 }, U(3));
   // The duel screen's friends: offline a challenge; online (answers a ping) also live, and the invitation arrives.
-  await p.evaluate(() => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); duel = null; go('menu'); duelBtn.click(); });
+  await p.evaluate(() => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); duel = null; go('games'); duelBtn.click(); });
   await p.waitForFunction(() => dWho.children.length === 2 && dGo.textContent === 'Pošalji izazov' && dLater.hidden && dSub.textContent.startsWith('Marko'));
   await q.evaluate(u => { friends = [{ friend_id: u, name: 'Chris' }]; palConnect(); }, U(1));
   await p.waitForFunction(() => dGo.textContent === 'Igraj uživo' && !dLater.hidden && dWho.querySelector('.dav.on'), { timeout: 30000 });
@@ -1644,7 +1674,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await p.evaluate(() => duelQuit());
   await q.evaluate(() => duelQuit());
   // "Pošalji izazov" there: solve a new one, it is sent by itself.
-  await p.evaluate(() => { calls.length = 0; go('menu'); duelBtn.click(); });
+  await p.evaluate(() => { calls.length = 0; go('games'); duelBtn.click(); });
   await p.waitForFunction(() => view === 'duel' && duelPhase === 'new' && palCur);
   await p.evaluate(() => { duelCard(0, true); (dLater.hidden ? dGo : dLater).click(); });
   await p.waitForFunction(() => view === 'game' && task.challenge && task.log && task.level === 0);
@@ -1656,7 +1686,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await p.evaluate(() => giveUp.click());   // the starting toast lies over the name row
   assert.deepStrictEqual(await p.evaluate(() => ['challenge' in task, giveUp.hidden, view]), [false, true, 'game'], 'odustani: the challenge called off');
   assert.deepStrictEqual(await p.evaluate(() => [hintBtn.hidden, inputs[task.givens.indexOf(0)].classList.contains('ok')]), [false, true], 'odustani: the help is back');
-  await p.evaluate(() => { go('menu'); duelBtn.click(); });
+  await p.evaluate(() => { go('games'); duelBtn.click(); });
   await p.waitForFunction(() => view === 'duel' && duelPhase === 'new' && palCur);
   await p.evaluate(() => { duelCard(1, true); (dLater.hidden ? dGo : dLater).click(); });
   await p.waitForFunction(() => view === 'game' && task.challenge && task.log);
@@ -1668,7 +1698,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await q.waitForFunction(() => view === 'game' && task.duel && !giveUp.hidden && !paused, { timeout: 10000 });
   q.on('dialog', d => d.accept());
   await q.evaluate(() => giveUp.click());
-  await q.waitForFunction(() => !duel && view === 'menu' && calls.some(c => c[0] === 'PATCH' && c[2].reply_ms === -1), { timeout: 10000 });
+  await q.waitForFunction(() => !duel && view === 'games' && calls.some(c => c[0] === 'PATCH' && c[2].reply_ms === -1), { timeout: 10000 });
   await fake(p, U(1), [{ ...row, id: U(9), from_id: U(1), reply_ms: row.ms + 60000, created_at: new Date().toISOString() }]);
   await p.evaluate(() => { friends.close?.(); document.querySelectorAll('dialog[open]').forEach(d => d.close()); go('games'); });
   await p.waitForSelector('#inbox .x', { visible: true });
@@ -1681,7 +1711,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await p.evaluate(() => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); localStorage.duelLog = '{}'; });
   await fake(p, U(1), [{ ...base, id: U(4), reply_ms: row.ms + 60000, reply_steps: theirs }, { ...base, id: U(5), reply_ms: row.ms - 1000, created_at: ago(2) },
     { ...base, id: U(6), level: 2, reply_ms: null }, { ...base, id: U(7), level: 0, from_id: U(2), to_id: U(1), from_name: 'Marko', reply_ms: null }]);
-  await p.evaluate(() => { duelLvl = 0; go('menu'); duelBtn.click(); });
+  await p.evaluate(() => { duelLvl = 0; go('games'); duelBtn.click(); });
   const faces = () => p.evaluate(() => [...dCards.children].map(b => [b.querySelector('strong').textContent, b.querySelector('.dline').textContent]));
   await new Promise(r => setTimeout(r, 1200));   // the digit has rolled over
   assert.deepStrictEqual([await faces(), await p.evaluate(() => [duelLvl, dSub.textContent, dGo.textContent])],
@@ -1730,7 +1760,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
     return inbox();
   });
   const pause = () => new Promise(r => setTimeout(r, 400));
-  await p.evaluate(() => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); go('menu'); duelBtn.click(); });
+  await p.evaluate(() => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); go('games'); duelBtn.click(); });
   await p.evaluate(() => [...dWho.children].at(-1).click());
   await p.click('#dQ');
   assert.ok(await p.evaluate(() => dUser.open), 'username: none yet, choose one first');
@@ -1772,7 +1802,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await p.evaluate(() => inputs.forEach((x, i) => { if (!task.givens[i]) { sel = i; setCell(task.solution[i]); } }));
   await p.waitForFunction(() => solved.open && /Izazov poslan: marina/.test(solvedText.textContent), { timeout: 10000 });
   assert.deepStrictEqual(await p.evaluate(() => { const b = calls.find(c => c[1] === 'send')[2]; return [b.to_username, b.p_givens.length, b.p_ms > 0, localStorage.sudokuSends]; }), ['marina', 81, true, '{}'], 'username: sent by name');
-  await p.evaluate(() => { solved.close(); go('menu'); duelBtn.click(); sentRows = [{ to_name: 'marina', to_id: 'x', level: 1 }]; found = 'marina'; palSel = ''; palAuto = false; palsSig = ''; duelShow(); });
+  await p.evaluate(() => { solved.close(); go('games'); duelBtn.click(); sentRows = [{ to_name: 'marina', to_id: 'x', level: 1 }]; found = 'marina'; palSel = ''; palAuto = false; palsSig = ''; duelShow(); });
   assert.deepStrictEqual(await p.evaluate(() => [dGo.textContent, dGo.disabled]), ['Čeka odgovor', true], 'username: one challenge waits');
   await p.evaluate(() => { found = ''; sentRows = []; });
   // A server without reply_steps (400): the time goes alone.
@@ -1807,7 +1837,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   };
   const A = await room(), B = await room();
   await A.goto('http://localhost:8768/');
-  await A.evaluate(() => { localStorage.duelName = 'Chris'; go('menu'); });
+  await A.evaluate(() => { localStorage.duelName = 'Chris'; go('games'); });
   await A.reload();
   await A.click('#duelBtn');
   await A.evaluate(() => duelCard(0, true));
@@ -1888,7 +1918,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await A.click('#duelBtn');
   assert.ok(await A.evaluate(() => view === 'game' && !!task.duel), 'duel: left and back');
   await A.evaluate(() => duelQuit());
-  assert.deepStrictEqual(await A.evaluate(() => [view, duel, sessionStorage.sudokuDuel ?? null, race.hidden]), ['menu', null, null, true], 'duel: quit');
+  assert.deepStrictEqual(await A.evaluate(() => [view, duel, sessionStorage.sudokuDuel ?? null, race.hidden]), ['games', null, null, true], 'duel: quit');
   // The friends' list: by name, whatever its case; unfinished = lost, only mine = won, equal times = neither.
   await A.evaluate(() => { localStorage.duelLog = JSON.stringify({ a: { at: 1, foe: 'ana', ms: 5, foeMs: 9 }, b: { at: 3, foe: 'Ana', ms: null, foeMs: 9 }, c: { at: 2, foe: 'Ana', ms: 7, foeMs: 7 },
     d: { at: 4, foe: 'Marko', ms: 8, foeMs: null } }); });
@@ -1962,7 +1992,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   {
   const r = await cam.newPage();
   await r.goto('http://localhost:8768/');
-  const where = () => r.evaluate(() => [view, view === 'menu' ? dayOn : '', view === 'game' ? inputs.map(x => x.value || 0).join('') : ''].join());
+  const where = () => r.evaluate(() => [view, dayOn || dayKey(), homePick, view === 'game' ? inputs.map(x => x.value || 0).join('') : ''].join());
   const stays = async (name, f) => {
     await r.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
     await r.reload();
@@ -1971,9 +2001,9 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
     await r.reload();
     assert.strictEqual(await where(), was, 'refresh: ' + name);
   };
-  await stays('an older day in the menu', () => { go('menu'); $('dayStrip').children[10].click(); });
-  await stays('Ljestvica', () => { go('menu'); $('ranksBtn').click(); });
-  await stays('Izazovi', () => { go('menu'); $('duelBtn').click(); });
+  await stays('an older day', () => { home('sud'); $('dayStrip').children[10].click(); });
+  await stays('Ljestvica', () => { home('min'); go('lead'); });
+  await stays('Izazovi', () => { go('games'); $('duelBtn').click(); });
   await stays('a solved game', () => { startGame(makeDaily('rx', 0), 0); task.values = task.solution.join(''); task.solvedAt = Date.now(); restore(task); showTask(); saveState(); });
   await stays('a sudoku being typed in', () => { $('manualBtn').click(); inputs[0].value = '5'; inputs[0].className = 'given'; });
   await r.close();

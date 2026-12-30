@@ -100,7 +100,7 @@ const unhelped = s => String(s ?? '').replace(/^_/, '');
 const recording = () => (solo() ? '' : '_') + ghostSteps(task.givens, state().log);   // '_': solved with help
 function duelGhost(givens, solution, steps, name, cid, u) {   // cid: sent to my account (inbox) by u, not by link
   const help = steps.startsWith('_'), run = ghostRun(steps.slice(+help), givens.filter(d => !d).length);
-  if (!run) { go('menu'); return say('Ovaj izazov nije ispravan.', Infinity); }
+  if (!run) { home('sud'); return say('Ovaj izazov nije ispravan.', Infinity); }
   if (duel?.ghost?.steps !== steps) {
     duelOpen('iz' + Date.now().toString(36), givens, solution,
       Math.min(2, Math.max(0, LEVELS.indexOf(diffLevel(difficulty(givens, solution))))), { steps, help, run, ms: run.at(-1)[0], name: String(name || 'Prijatelj').slice(0, 20) });
@@ -527,10 +527,10 @@ document.addEventListener('click', e => {
   if (h && !h.classList.contains('racing')) raceRun(h);   // over: once more
 });
 
-// The duel's screen: new (whom, which level), the waiting room, the result, watching; and its button in the Sudoku menu.
+// The duel's screen: new (whom, which level), the waiting room, the result, watching; and its button in the header.
 function duelShow() {
   duelRace();
-  $('duelBtn').querySelector('b').textContent = duel ? 'Nastavi duel' : 'Izazovi';
+  $('duelBtn').querySelector('.t').textContent = duel ? 'Nastavi duel' : 'Izazovi';
   if (view !== 'duel') return;
   const f = duel && duelFoe(), ghost = duel?.ghost, on = f && !f.ms;   // on: they still play
   const phase = !duel ? 'new' : !duel.start ? 'lobby' : !duel.ms ? 'play' : duelWatching && on ? 'watch' : 'end';
@@ -609,12 +609,12 @@ function duelQuit() {
   duelSock = null;
   duelSave();
   if (was) { clearBoard(); loadSaved(); }
-  go('menu');
+  go('games');
   duelShow();
 }
 
 $('duelBtn').onclick = () => { inbox(); duel?.start && !duel.ms ? duelBoard() : go('duel'); };
-$('duelBack').onclick = () => go('menu');
+$('duelBack').onclick = () => go('games');
 $('dName').oninput = () => { try { localStorage.duelName = $('dName').value.trim(); } catch {} duelShow(); };
 $('dName').onchange = duelSend;
 $('dGo').onclick = async () => {

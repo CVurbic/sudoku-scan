@@ -130,8 +130,7 @@ function mjGame(lay, fresh) {
   if (fresh || !jg || jg.solvedAt || jg.lay !== lay) { jg = mjFresh(lay, 'mj' + Math.random()); mjSave(); }
   mjOpenView('game');
 }
-$('tileMj').onclick = openMj;
-$('mjBack').onclick = () => go('games');
+$('mjBack').onclick = () => home('mj');
 
 // The board, sized to the room left (width and height; at most 60 wide): a layer's offset (the edge, --e) is
 // about a ninth of a tile. Kornjača on a phone is small whole: Povećaj makes it 44 wide, moved with a finger.

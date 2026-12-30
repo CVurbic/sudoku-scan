@@ -87,10 +87,7 @@ const T_SYM = [
    <path d="M22.5 26.5q2.2 1.6 4.4 0" fill="none" stroke="var(--eye)" stroke-width="1.4" stroke-linecap="round"/>
    <path d="M10.5 30.5 15 26l4 4.5 4.5-4.5 4.5 4.5 4.5-4.5 4 4.5 1.5-1.5C39 39 33 45 25 45s-14.5-6-14.5-14.5Z" fill="var(--egg)" stroke="var(--egg2)" stroke-width="1.6" stroke-linejoin="round"/>`];
 const T_NAME = [['jaje', 'jaja', 'jaja'], ['dinić', 'dinića', 'dinići']];
-// The tile and its copies (rail, Danas; Povijest copies it later): four cells of the board. The solved card: the little one.
-const tTile = '<rect width="48" height="48" rx="8" fill="var(--board)"/>' + [[3, 3, 0], [25, 3, 1], [3, 25, 1], [25, 25, 0]]
-  .map(([x, y, v]) => `<rect x="${x}" y="${y}" width="20" height="20" rx="4" fill="var(--cell)"/><svg x="${x + 1}" y="${y + 1}" width="18" height="18" viewBox="0 0 48 48">${T_SYM[v]}</svg>`).join('');
-document.querySelectorAll('#tileTango > svg, [data-tile="tileTango"] > svg:first-child').forEach(s => s.innerHTML = tTile);
+// The solved card: the little one.
 $('solvedDino').innerHTML = T_SYM[1];
 const tCells = Array.from({ length: 36 }, (_, k) => {
   const b = document.createElement('button');
@@ -122,48 +119,8 @@ function tangoGame(lv) {
   if (!tg || tg.solvedAt || (tg.lv ?? 1) !== lv) { tg = { ...tNew(tMake('t' + Math.random(), lv)), lv }; tSave(); }
   tOpen('game');
 }
-$('tangoBack').onclick = () => go('tmenu');
+$('tangoBack').onclick = () => home('din');
 $('tangoNew').onclick = () => tangoGame();
-
-// The Dinango page: today's three dailies (where the help is, not what it is: a dot on each given cell), Nova igra
-// at a level, and today's Ljestvica one level at a time.
-const tMini = g => {
-  let s = '<rect width="96" height="96" rx="8" fill="var(--board)"/>';
-  for (let k = 0; k < 36; k++) { const x = 2 + k % 6 * 15.5, y = 2 + (k / 6 | 0) * 15.5, on = g.giv[k] >= 0;
-    s += `<rect x="${x}" y="${y}" width="14" height="14" rx="2.5" fill="var(${on ? '--given' : '--cell'})"/>`;
-    if (on) s += `<circle cx="${x + 7}" cy="${y + 7}" r="3.2" fill="var(--sign)" opacity=".55"/>`; }
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('viewBox', '0 0 96 96');
-  svg.classList.add('mb');
-  svg.innerHTML = s;
-  return svg;
-};
-let tRankLv = 0, tRankAsk = 0;
-function showTmenu() {
-  const days = [0, 1, 2].map(tDay), next = days.findIndex(g => !g.solvedAt);
-  $('tDailyCount').textContent = `${days.filter(g => g.solvedAt).length} od 3`;
-  $('tDays').replaceChildren(...days.map((g, lv) => {
-    const b = boardKey(lv, tMini(g), g.solvedAt ? `✓ ${clock(g.elapsed)}` : g.elapsed ? 'u tijeku' : '');
-    b.classList.toggle('solved', !!g.solvedAt);
-    b.classList.toggle('next', lv === next);
-    b.onclick = () => openTango(lv);
-    return b;
-  }));
-  tRankLv = Math.max(0, days.findLastIndex(g => g.solvedAt));   // the last level you solved
-  tRanks();
-}
-$('tNews').replaceChildren(...[0, 1, 2].map(lv => { const b = document.createElement('button'); b.className = 'key'; b.append(stairs(lv), DAILY[lv][0]); b.onclick = () => tangoGame(lv); return b; }));
-$('tRanksLv').querySelectorAll('button').forEach((b, lv) => b.onclick = () => { tRankLv = lv; tRanks(); });
-async function tRanks() {
-  $('tRanksLv').querySelectorAll('button').forEach((b, lv) => b.ariaPressed = String(lv === tRankLv));
-  const g = tToday()[tRankLv], ask = ++tRankAsk, mine = g?.solvedAt && lbName() ? { name: lbName(), ms: g.elapsed } : undefined;
-  let b = null;
-  try { b = await lbRows(dayKey(), T_BOARD[tRankLv], 8, mine); } catch {}
-  if (ask !== tRankAsk) return;
-  $('tRanksCount').textContent = !b ? 'Ljestvica se nije učitala.' : b.all ? players(b.all) : 'Još nitko danas';
-  $('tRanksList').replaceChildren(...b?.rows ?? []);
-}
-$('tmenuBack').onclick = () => go('games');
 
 function drawTango() {
   // the cell being tapped through egg → dino: its broken rules wait for a pause (tQuiet); the rest show at once

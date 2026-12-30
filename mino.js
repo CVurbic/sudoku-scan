@@ -66,8 +66,7 @@ function minoGame(lv) {
   if (!mg || mg.solvedAt || mg.lv !== lv) { mg = mNew(mMake('m' + Math.random(), lv)); mSave(); }
   mOpenView('game');
 }
-$('tileMino').onclick = () => openMino();
-$('minoBack').onclick = () => go('games');
+$('minoBack').onclick = () => home('min');
 $('minoNew').querySelectorAll('button').forEach((b, i) => { b.prepend(stairs(i)); b.onclick = () => minoGame(i); });
 
 // A wide screen (the board beside its controls) lays a tall board on its side: drawn transposed, the same board.

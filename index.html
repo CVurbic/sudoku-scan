@@ -3,14 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f4f3f1" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#111110" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#d1cabd">
 <title>Sudoku Scan</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="stylesheet" href="style.css">
-<script>try { if (localStorage.theme) document.documentElement.dataset.theme = localStorage.theme; } catch {}</script>   <!-- before the first paint: no flash of the other theme -->
+<script>
+// Before the first paint, so no flash of another theme: the colour (data-theme), Auto / Dan / Noć (data-when) and what that is now (data-n).
+function paintTheme(theme, when) {
+  Object.assign(document.documentElement.dataset, { theme, when, n: when === 'auto' ? matchMedia('(prefers-color-scheme: dark)').matches ? 'noc' : 'dan' : when });
+}
+{
+  let t = '', w = '';
+  try { t = localStorage.theme || ''; w = localStorage.themeWhen || ''; } catch {}
+  // no themeWhen: a theme picked before 30. 12. 2026, one of ten
+  w ? paintTheme(t, w) : paintTheme(...{ '': ['pijesak', 'auto'], light: ['pijesak', 'dan'], dark: ['pijesak', 'noc'], lnoc: ['lavanda', 'noc'], mnoc: ['menta', 'noc'] }[t] || [t, 'dan']);
+}
+</script>
 </head>
 <body>
 <div id="toast" role="status"><p id="msg"></p><button id="msgAct" hidden></button><button id="msgClose" aria-label="Zatvori"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -47,7 +57,7 @@
   <button id="solvedAnalysis" hidden>Analiza</button>
   <button id="solvedChallenge" hidden>Izazovi prijatelja</button>
   <div id="solvedTomorrow" class="forxw"><span class="cal"></span><span><b></b><small>Nova križaljka u ponoć</small></span></div>
-  <div class="row"><button id="solvedMenu" autofocus>Izbornik</button><button id="solvedNext" hidden>Nova igra</button><button id="solvedClose">Zatvori</button>
+  <div class="row"><button id="solvedMenu" autofocus>Igre</button><button id="solvedNext" hidden>Nova igra</button><button id="solvedClose">Zatvori</button>
     <button id="solvedLevel" hidden><span data-stairs="0"></span><span></span></button>
     <button id="solvedShare" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M5 13v6h14v-6"/></svg><span></span></button></div>
   <p id="solvedFor" class="fortango">♥ za U</p>
@@ -124,18 +134,15 @@
     <p id="acctSync" class="stat"><i class="adot"></i><span></span></p>
     <button id="acctGoogle" class="gbtn out"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.8 6C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 2.9-2.2 5.4-4.7 7.1l7.6 5.9c4.4-4.1 6.9-10.1 6.9-17.5z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.3.8-4.7l-7.8-6C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.8-6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.2-13.5-10l-7.8 6C6.6 42.6 14.6 48 24 48z"/></svg>Nastavi s Googleom</button>
     <button id="acctOut">Odjava</button>
+    <button id="aboutBtn">O aplikaciji</button>
     <p id="acctFine" class="fine"></p>
   </div>
 </dialog>
-<!-- The Sudoku menu's three sheets: ⋯, Nova igra, Skeniraj. -->
-<dialog id="menuSheet" class="msheet" aria-label="Više">
+<!-- The home's three sheets: Raniji dani, Nova igra, Skeniraj. -->
+<dialog id="menuSheet" class="msheet" aria-labelledby="daysTitle">
   <div class="sheet">
-    <h2>Raniji dani</h2>
+    <h2 id="daysTitle">Raniji dani</h2>
     <div id="dayStrip"></div>   <!-- the last two weeks, today on the right -->
-    <hr>
-    <button id="drillBtn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 00-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0012 3z"/></svg>Vježbaj tehnike</button>
-    <button id="historyAll"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7.500v5l3 2"/></svg><span></span></button>
-    <button id="aboutBtn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M12 11v5M12 8h.01"/></svg>O aplikaciji</button>
   </div>
 </dialog>
 <dialog id="newSheet" class="msheet" aria-labelledby="newTitle">
@@ -162,10 +169,10 @@
 <dialog id="more" aria-label="Više">
   <div class="sheet">
     <span class="grab" aria-hidden="true"></span>
-    <p id="themeName">Tema <small></small></p>
-    <div id="themePick" role="radiogroup" aria-labelledby="themeName"></div>   <!-- a circle per theme: its ink and its picked cell -->
+    <p id="themeName">Tema</p>
+    <div id="themePick" role="group" aria-labelledby="themeName"></div>   <!-- filled by app.js, as the header's panel -->
     <hr>
-    <button id="explainBtn" aria-pressed="true">Objašnjenje u oblačiću<span class="sw"></span></button>
+    <button id="explainBtn" aria-pressed="true">Objašnjenje u oblačiću<span class="tgl"></span></button>
     <button id="candsBtn">Upiši sve bilješke</button>
     <button id="paperBtn" disabled>Provjeri papir kamerom</button>
     <button id="shareBtn"><span>Podijeli sudoku<small>link vodi na ovaj isti sudoku</small></span></button>
@@ -175,62 +182,41 @@
   </div>
 </dialog>
 
-<!-- From 1100px: a rail beside every screen (wide, or folded to icons; folded by itself in a game). -->
-<nav id="rail" aria-label="Igre">
-  <div class="rbrand">
-    <svg class="mark" viewBox="0 0 22 22" aria-hidden="true"><rect x="1" y="1" width="20" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7.67 1v20M14.33 1v20M1 7.67h20M1 14.33h20" stroke="currentColor" stroke-width="1.2"/><rect x="8.27" y="8.27" width="5.46" height="5.46" fill="var(--hue)"/></svg>
-    <span class="t">Igre</span>
-    <button id="railFold" aria-label="Suzi ili proširi traku" title="Suzi ili proširi traku ( [ )"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M9.5 5v14"/></svg></button>
-  </div>
-  <button data-v="games" title="Danas"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg><span class="t">Danas</span></button>
-  <hr>
-  <button data-v="menu" data-tile="tileSudoku" title="Sudoku"><span class="t">Sudoku</span><span class="nbdg" data-new role="img" hidden></span><small></small></button>
-  <button data-v="tango" data-tile="tileTango" title="Dinango"><span class="t">Dinango</span><small></small></button>
-  <button data-v="xw" data-tile="tileXw" title="Križaljke"><span class="t">Križaljke</span><small></small></button>
-  <button data-v="nit" data-tile="tileNit" title="Nit"><span class="t">Nit</span><small></small></button>
-  <button data-v="mino" data-tile="tileMino" title="Minolovac"><span class="t">Minolovac</span><small></small></button>
-  <button data-v="pas" data-tile="tilePas" title="Pasijans"><span class="t">Pasijans</span><small></small></button>
-  <button data-v="mj" data-tile="tileMj" title="Mahjong"><span class="t">Mahjong</span><small></small></button>
-  <hr>
-  <button data-v="past" title="Povijest"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg><span class="t">Povijest</span></button>
-  <button id="acctRail" class="acct"><span class="av" aria-hidden="true"></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span class="t">Prijava</span><small><i class="adot"></i></small></button>
-  <button id="themeRail" class="theme"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"></svg><span class="t">Tema</span><small></small></button>
-</nav>
+<!-- The header, over Igre and Povijest. Tema's panel comes right after its button, so Tab goes into it. -->
+<header id="top" hidden>
+  <button id="tabGames" class="logo">Igre</button>
+  <button id="installBtn" aria-label="Instaliraj" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span class="t">Instaliraj</span></button>
+  <button id="duelBtn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 5h11l-2 3.5 2 3.5H5"/></svg><span class="t">Izazovi</span><span class="nbdg" data-new role="img" hidden></span></button>
+  <button id="tabPast"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg><span class="t">Povijest</span></button>
+  <button id="themeBar" aria-expanded="false" aria-controls="themes"><i class="half"></i><span class="t">Tema</span></button>
+  <div id="themes" role="group" aria-label="Tema" hidden></div>
+  <button id="acctBar" class="acct"><span class="av" aria-hidden="true"></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></button>
+</header>
 
+<!-- Igre (home.js): one game's cards, today's Ljestvica beside them, one button, the quiet ones, every game along the bottom. -->
 <section id="games" hidden>
-  <header class="bar">
-    <svg class="mark" viewBox="0 0 22 22" aria-hidden="true"><rect x="1" y="1" width="20" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7.67 1v20M14.33 1v20M1 7.67h20M1 14.33h20" stroke="currentColor" stroke-width="1.2"/><rect x="8.27" y="8.27" width="5.46" height="5.46" fill="var(--hue)"/></svg>
-    <h1>Igre</h1>
-    <button id="installBtn" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Instaliraj</button>
-    <button id="acctBar" class="acct"><span class="av" aria-hidden="true"></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></button>
-    <button id="themeBar" class="theme"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"></svg></button>
-  </header>
   <ul id="inbox" aria-label="Izazovi" hidden><li id="stackMore"><button aria-label="Prikaži sve obavijesti" aria-expanded="false"></button></li><li id="stackFold"><button>Skupi</button></li></ul>
-  <div class="tiles">
-    <button id="tileSudoku" class="tile"><svg viewBox="0 0 22 22" aria-hidden="true"><rect x="1" y="1" width="20" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7.67 1v20M14.33 1v20M1 7.67h20M1 14.33h20" stroke="currentColor" stroke-width="1.2"/><rect x="8.27" y="8.27" width="5.46" height="5.46" fill="var(--hue)"/></svg><span class="nbdg" data-new role="img" hidden></span><b>Sudoku</b><small></small></button>
-    <button id="tileTango" class="tile"><svg viewBox="0 0 48 48" aria-hidden="true"></svg><b>Dinango</b><small></small></button>
-    <button id="tileXw" class="tile"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M2 3h6v6H2zM8 3h6v6H8zM14 3h6v6h-6zM8 9h6v6H8zM8 15h6v6H8z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><rect x="9.6" y="10.6" width="2.8" height="2.8" fill="var(--hue)"/></svg><b>Križaljke</b><small></small></button>
-    <button id="tileNit" class="tile"><svg viewBox="-10 -10 380 380" aria-hidden="true"></svg><b>Nit</b><small></small></button>
-    <button id="tileMino" class="tile"><svg viewBox="0 0 22 22" aria-hidden="true"><rect x="1" y="1" width="9.5" height="9.5" rx="2" fill="var(--surface)" stroke="var(--line)"/><text x="5.75" y="8.9" text-anchor="middle" font-size="8" font-weight="700" fill="var(--n1)">1</text><rect x="11.5" y="1" width="9.5" height="9.5" rx="2" fill="var(--control)"/><rect x="1" y="11.5" width="9.5" height="9.5" rx="2" fill="var(--control)"/><rect x="11.5" y="11.5" width="9.5" height="9.5" rx="2" fill="var(--control)"/><path d="M14.6 19V13.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><path d="M15.1 13.6l3.6 1.5-3.6 1.5z" fill="var(--negative)"/></svg><b>Minolovac</b><small></small></button>
-    <button id="tilePas" class="tile"><svg viewBox="0 0 22 22" aria-hidden="true"><rect x="2.5" y="4" width="10" height="14" rx="1.8" fill="#b8322a" transform="rotate(-12 7.5 11)"/><rect x="9" y="3.5" width="10.5" height="14.5" rx="1.8" fill="var(--surface)" stroke="currentColor" stroke-width="1.2"/><path d="M14.25 14.6l-2.7-2.6a1.65 1.65 0 012.7-1.9 1.65 1.65 0 012.7 1.9z" fill="#c2352b"/></svg><b>Pasijans</b><small></small></button>
-    <button id="tileMj" class="tile"><svg viewBox="0 0 22 22" aria-hidden="true"><rect x="7.5" y="1.5" width="11" height="14" rx="2" fill="#546e7a"/><rect x="3.5" y="6" width="11" height="14.5" rx="2" fill="#546e7a"/><rect x="3.5" y="6" width="9.8" height="13.3" rx="1.8" fill="#f6f0e1" stroke="#1b1b1a" stroke-opacity=".25"/><circle cx="8.4" cy="12.6" r="3.3" fill="none" stroke="#1d5fbf" stroke-width="1.6"/><circle cx="8.4" cy="12.6" r="1.3" fill="#c2352b"/></svg><b>Mahjong</b><small></small></button>
-  </div>
-  <!-- Danas: Igre on a big screen (with the rail): a card per game with its picture, state and today's podium; the last sudokus. -->
-  <div id="today">
-    <div class="dhead"><p id="dDate"></p><h1>Danas</h1></div>
-    <div class="dcards">
-      <button class="gcard" id="gSud" data-g="sud"><span class="gart"><span class="gbadge"></span><span class="nbdg" data-new role="img" hidden></span><b>Sudoku</b></span><span class="gbody"><span class="glv"></span><span class="throne"><span class="gline"></span><span class="podium"></span></span></span></button>
-      <button class="gcard" id="gDin" data-g="din"><span class="gart"><span class="gbadge"></span><b>Dinango</b></span><span class="gbody"><span class="glv"></span><span class="throne"><span class="gline"></span><span class="podium"></span></span></span></button>
-      <div class="dcard"><div class="dtop" data-tile="tileXw"><b>Križaljke</b></div><button id="dXwDay" hidden><span class="cal"></span><span><b></b><small></small></span></button><ul id="dXw"></ul><button id="dXwGo" class="go"></button></div>
-      <button class="gcard" id="gNit" data-g="nit"><span class="gart"><span class="gbadge"></span><b>Nit</b></span><span class="gbody"><span class="throne"><span class="gline"></span><span class="podium"></span></span></span></button>
-      <button class="gcard" id="gMino" data-g="min"><span class="gart"><span class="gbadge"></span><b>Minolovac</b></span><span class="gbody"><span class="glv"></span><span class="throne"><span class="gline"></span><span class="podium"></span></span></span></button>
-      <button class="gcard" id="gPas" data-g="pas"><span class="gart"><span class="gbadge"></span><b>Pasijans</b></span><span class="gbody"><span class="throne"><span class="gline"></span><span class="podium"></span></span></span></button>
-      <button class="gcard" id="gMj" data-g="mj"><span class="gart"><span class="gbadge"></span><b>Mahjong</b></span><span class="gbody"><span class="throne"><span class="gline"></span><span class="podium"></span></span></span></button>
+  <div id="hmain">
+    <div class="hhead"><h1 id="menuTitle"></h1><p id="menuDate"></p></div>
+    <p id="dayLate" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6L4 8.7"/><path d="M4 4v4.7h4.7"/><path d="M12 8v4l3 2"/></svg>Rezultat je samo tvoj. Vidjet ćeš koje bi mjesto bio.</p>
+    <div id="hcards">
+      <div id="homeDays"></div>
+      <section id="rank" aria-labelledby="rankTitle"><div class="rkh"><h2 id="rankTitle"></h2><button id="rankAll" class="look" hidden></button></div><div id="rankBox"></div></section>
     </div>
-    <div class="drow">
-      <div class="dpanel"><h2>Nedavno</h2><ul id="dRecent" class="hlist"></ul></div>
+    <div id="menuDots"></div>
+    <div class="hbar">
+      <button id="cardGo"><b></b></button>
+      <button id="ranksBtn"></button>   <!-- the phone: the first place; the rest behind it -->
+      <div class="hmore">
+        <button id="homeResume" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5l10 6.5-10 6.5z"/></svg>Zadnja igra</button>
+        <button id="newBtn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nova igra</button>
+        <button id="scanBtn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Skeniraj</button>
+        <button id="drillBtn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 00-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0012 3z"/></svg>Vježbaj</button>
+        <button id="daysBtn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14v14H5zM5 10h14M9 3v4M15 3v4"/></svg>Raniji dani</button>
+      </div>
     </div>
   </div>
+  <nav id="hstrip" aria-label="Današnje igre"><button id="tileXw"><span class="ico"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M2 3h6v6H2zM8 3h6v6H8zM14 3h6v6h-6zM8 9h6v6H8zM8 15h6v6H8z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><rect x="9.6" y="10.6" width="2.8" height="2.8" fill="var(--hue)"/></svg></span>Križaljke<small></small></button></nav>
 </section>
 
 <section id="xw" hidden>
@@ -302,23 +288,6 @@
   <h2>Sudoku</h2>
   <ul id="historyList" class="hlist"></ul>
   <p id="historyEmpty">Još nema sudokua. Skeniraj jedan i stisni "Ovo je zadatak" ili ga riješi kamerom uživo, pa će se pojaviti ovdje.</p>
-</section>
-
-<!-- Dinango: today's three dailies (a dot where help is given, not what), Nova igra at a level, today's Ljestvica. -->
-<section id="tmenu" hidden>
-  <header class="bar">
-    <button id="tmenuBack"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Igre</button>
-  </header>
-  <div class="tpage">
-    <h1>Dinango</h1>
-    <div class="hsec"><h3>Dnevni<span id="tDailyCount" class="tag"></span></h3><div id="tDays" class="boards"></div></div>
-    <div class="hsec"><h3>Nova igra<span class="tag"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 00-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0012 3z"/></svg>sa savjetima</span></h3><div id="tNews" class="tnews"></div></div>
-    <div class="hsec">
-      <h3>Ljestvica<span class="tag">danas</span></h3>
-      <div id="tRanksLv" class="seg"><button><span data-stairs="0"></span>Lagano</button><button><span data-stairs="1"></span>Srednje</button><button><span data-stairs="2"></span>Teško</button></div>
-      <div class="tranks"><small id="tRanksCount"></small><ol id="tRanksList" class="lblist"></ol></div>
-    </div>
-  </div>
 </section>
 
 <section id="tango" hidden>
@@ -403,32 +372,12 @@
   <p class="rules">Spoji dvije iste slobodne pločice. Slobodna je ona na kojoj ništa ne leži i kojoj je lijeva ili desna strana prazna. Bilo koja dva cvijeta i bilo koja dva godišnja doba čine par. Dnevni: Poništi +10 s, Savjet +30 s, Promiješaj +60 s. Računalo: Z poništi, H savjet, S promiješaj, desni klik ili Esc pusti odabir.</p>
 </section>
 
-<section id="menu" hidden>
-  <header class="bar">
-    <button id="menuBack"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Igre</button>
-    <button id="menuMore" aria-label="Više"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/></svg></button>
-  </header>
-  <div class="mtop"><h1 id="menuTitle"></h1><p id="menuDate"></p></div>
-  <p id="dayLate" class="late" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6L4 8.7"/><path d="M4 4v4.7h4.7"/><path d="M12 8v4l3 2"/></svg>Naknadno: sat ide kao i inače, rezultat je samo tvoj. Vidjet ćeš koje bi mjesto bio.</p>
-  <!-- A card per level in its colour: swiped on the phone, side by side on a big screen (showMenu). -->
-  <div id="homeDays" class="strip"></div>
-  <div id="menuDots" class="dots"></div>
-  <button id="cardGo"><b></b></button>
-  <button id="homeResume" class="key" hidden><canvas></canvas><span class="hmeta"><b>Nastavi</b><small id="resumeText"></small></span><span class="play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg></span></button>
-  <div class="mlinks">
-    <button id="newBtn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nova igra</button>
-    <button id="scanBtn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Skeniraj</button>
-    <button id="duelBtn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 5h11l-2 3.5 2 3.5H5"/></svg><b>Izazovi</b><span class="nbdg" data-new role="img" hidden></span></button>
-    <button id="ranksBtn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v6a4 4 0 0 1-8 0zM12 14v5M8 20h8M8 6H4c0 3 1.500 5 4 5M16 6h4c0 3-1.500 5-4 5"/></svg>Ljestvica</button>
-  </div>
-</section>
-
-<!-- Ljestvica of the day chosen in the menu, one level at a time; under it your places of the last 7 days. -->
+<!-- Ljestvica of the home's game and day, one level at a time; under a sudoku's your places of the last 7 days. -->
 <section id="lead" hidden>
   <header class="bar">
-    <button id="leadBack"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Sudoku</button>
+    <button id="leadBack"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Igre</button>
   </header>
-  <h1>Ljestvica <small id="ranksDate" aria-live="polite"></small></h1>
+  <h1>Ljestvica <small><span id="ranksTitle"></span>, <span id="ranksDate" aria-live="polite"></span></small></h1>
   <div id="ranksLv" class="seg">
     <button><span data-stairs="0"></span>Lagano</button>
     <button><span data-stairs="1"></span>Srednje</button>
@@ -445,7 +394,7 @@
 <!-- Vježbaj tehnike: one or two techniques, then a sudoku that needs them (showDrill). -->
 <section id="drill" hidden>
   <header class="bar">
-    <button id="drillBack"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Sudoku</button>
+    <button id="drillBack"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Igre</button>
   </header>
   <div class="tpage">
     <h1>Vježbaj tehnike</h1>
@@ -460,7 +409,7 @@
 <section id="game" hidden>
   <div class="ghead">
     <div class="gbar">
-      <button id="backBtn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Izbornik</button>
+      <button id="backBtn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Igre</button>
       <b id="timer" aria-label="Vrijeme">0:00</b>
       <button id="pauseBtn" aria-label="Pauza" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg></button>
       <button id="moreBtn" aria-label="Više"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/></svg></button>
@@ -521,7 +470,7 @@
 <!-- data-in: the phases a part shows in (duelShow): new, lobby, end, watch. -->
 <section id="duel" hidden>
   <header class="bar">
-    <button id="duelBack"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Sudoku</button>
+    <button id="duelBack"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Igre</button>
     <button id="dMore" aria-label="Tvoje ime" data-in="new lobby"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/></svg></button>
   </header>
   <div class="mtop" data-in="new lobby end"><h1 id="dHead" role="status"></h1><p id="dSub"></p></div>
@@ -559,11 +508,6 @@
   </div>
 </section>
 
-<nav id="tabs" hidden>
-  <button id="tabGames"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></svg>Igre</button>
-  <button id="tabPast"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>Povijest</button>
-</nav>
-
 <script src="vendor/tf.min.js"></script>   <!-- TensorFlow.js 4.22.0 -->
 <script src="app.js"></script>
 <script src="layouts.js"></script>   <!-- the dailies' givens cells, for the menu (pool.js) -->
@@ -576,6 +520,7 @@
 <script src="pas.js"></script>
 <script src="mj.js"></script>
 <script src="krizaljka.js"></script>
+<script src="home.js"></script>   <!-- Igre (after the games) -->
 <script src="duel.js"></script>
 <script src="analiza.js"></script>
 <script src="sync.js"></script>   <!-- the signed-in progress on the server (after app.js: the tokens) -->
@@ -610,7 +555,7 @@ if (!openShared()) {   // a shared link wins
   else if (wasIn === 'pas') localStorage.pasOn === 'game' ? pasGame() : openPas();
   else if (wasIn === 'mj') localStorage.mjOn === 'game' ? mjGame() : openMj();
   else if (!XW_OFF && wasIn === 'xwplay' && xwGet('xwGames')[localStorage.xwOn]) xwOpen(localStorage.xwOn);
-  else go(['menu', 'lead', 'drill', 'tmenu', 'past', 'duel', ...XW_OFF ? [] : ['xw']].includes(wasIn) ? wasIn : 'games');
+  else go(['lead', 'drill', 'past', 'duel', ...XW_OFF ? [] : ['xw']].includes(wasIn) ? wasIn : 'games');
   duelResume();   // a duel in this tab: back to it
 }
 </script>

@@ -1,4 +1,4 @@
-// Shared by every game: messages, the screens (Igre, Povijest, Sudoku, its game, Tango, Križaljke) and the tab bar,
+// Shared by every game: messages, the screens (Igre, Povijest, each game's), the theme,
 // "Instaliraj", the leaderboard, the clock. Loaded first, then sudoku.js, scan.js, tango.js, krizaljka.js; index.html starts the app.
 
 const $ = id => document.getElementById(id);
@@ -22,22 +22,22 @@ $('msgClose').onclick = () => say('');
 // While OpenCV and the model load: a quiet line over Skeniraj / Iz galerije ('' when ready).
 const loading = t => { $('loading').textContent = t; $('loading').hidden = !t; };
 
-// The screens: Igre and Povijest (on the tab bar), Sudoku's menu and its game, Tango. Going between them
+// The screens: Igre (home.js) and Povijest under the header, and each game's own. Going between them
 // animates nothing and keeps everything: a game stays on its board. Remembered, so a reload (or the app
 // opened again) comes back where the user was.
-const VIEWS = ['games', 'past', 'menu', 'lead', 'drill', 'game', 'tmenu', 'tango', 'nit', 'mino', 'pas', 'mj', 'xw', 'xwplay', 'duel'];
+const VIEWS = ['games', 'past', 'lead', 'drill', 'game', 'tango', 'nit', 'mino', 'pas', 'mj', 'xw', 'xwplay', 'duel'];
 let view = 'games';
 function go(v) {
   if (armed) arm(0);
   view = v;
   try { localStorage.sudokuView = v; } catch {}
   VIEWS.forEach(x => $(x).hidden = x !== v);
-  $('tabs').hidden = v !== 'games' && v !== 'past';
-  $('tabGames').ariaCurrent = v === 'games' ? 'page' : null;
+  document.body.dataset.view = v;   // the page's width and its sheet of sudoku (style.css)
+  $('top').hidden = v !== 'games' && v !== 'past';
+  themesOpen(false);
   $('tabPast').ariaCurrent = v === 'past' ? 'page' : null;
   say('');   // a message belongs to the screen it was said on
-  ({ games: showGames, past: showPast, menu: showMenu, lead: showRanks, drill: showDrill, game: placeBubble, tmenu: showTmenu, tango: drawTango, nit: drawNit, mino: drawMino, pas: drawPas, mj: drawMj, xw: showXw, xwplay: drawXw, duel: duelEnter })[v]();
-  showRail();
+  ({ games: showGames, past: showPast, lead: showRanks, drill: showDrill, game: placeBubble, tango: drawTango, nit: drawNit, mino: drawMino, pas: drawPas, mj: drawMj, xw: showXw, xwplay: drawXw, duel: duelEnter })[v]();
 }
 
 // Stairs: the sign of a level everywhere, 1, 2 or 3 bars in green, yellow, orange (Lagano, Srednje, Teško).
@@ -52,232 +52,60 @@ function stairs(lvl, big, grow) {
 }
 document.querySelectorAll('[data-stairs]').forEach(el => el.replaceWith(stairs(+el.dataset.stairs)));   // the markup's level signs
 
-// The rail (from 1100px, CSS): where you are, each game's state today, a dot where something waits.
-// Folded to icons by the button or [, kept; in a game it folds by itself and opens again after.
-const RAIL_ON = { games: 'games', past: 'past', menu: 'menu', lead: 'menu', drill: 'menu', game: 'menu', tmenu: 'tango', tango: 'tango', nit: 'nit', mino: 'mino', pas: 'pas', mj: 'mj', xw: 'xw', xwplay: 'xw', duel: 'menu' };
-const railMini = () => { try { return localStorage.railMini === '1'; } catch { return false; } };
-function showRail() {
-  document.body.classList.toggle('railmini', railMini() || ['game', 'tango', 'nit', 'mino', 'pas', 'mj', 'xwplay'].includes(view));
-  // today's, read afresh (days is the day being played, maybe an older one)
-  const solved = readDay().levels.filter(st => st?.solvedAt).length, tSolved = tToday().filter(g => g?.solvedAt).length;
-  const games = xwGames(), key = Object.keys(games).sort((a, b) => games[b].at - games[a].at)[0], p = key && xwProgress(key, games);
-  const xwText = p ? (p.done ? '✓' : `${p.n} od ${p.words.length}`) : '';
-  const n = tLoad('nitDaily'), nDone = n?.date === dayKey() && n.solvedAt, mSolved = mToday().filter(g => g?.solvedAt).length, pa = tLoad('pasDaily'), pDone = pa?.date === dayKey() && pa.endedAt;
-  const j = tLoad('mjDaily'), jDone = j?.date === dayKey() && j.solvedAt;
-  const state = { menu: [solved === 3 ? '✓' : `${solved} od 3`, solved < 3], tango: [tSolved === 3 ? '✓' : `${tSolved} od 3`, tSolved < 3], xw: [xwText, false],
-    nit: [nDone ? '✓' : n?.date === dayKey() && n.elapsed ? 'u tijeku' : 'čeka', !nDone],
-    mino: [mSolved === 3 ? '✓' : `${mSolved} od 3`, mSolved < 3],
-    pas: [pDone ? '✓' : pa?.date === dayKey() && pa.elapsed ? 'u tijeku' : 'čeka', !pDone],
-    mj: [jDone ? '✓' : j?.date === dayKey() && j.elapsed ? 'u tijeku' : 'čeka', !jDone] };
-  for (const b of $('rail').querySelectorAll('[data-v]')) {
-    b.ariaCurrent = RAIL_ON[view] === b.dataset.v ? 'page' : null;
-    if (!state[b.dataset.v]) continue;
-    const [text, waits] = state[b.dataset.v];
-    Object.assign(b.querySelector('small'), { textContent: text, className: text === '✓' ? 'solved' : '' });
-    b.classList.toggle('waits', waits);
-  }
-}
-document.querySelectorAll('[data-tile]').forEach(el => el.prepend($(el.dataset.tile).firstChild.cloneNode(true)));   // the tiles' pictures
-$('rail').onclick = e => {
-  const v = e.target.closest('[data-v]')?.dataset.v;
-  if (v) v === 'tango' ? go('tmenu') : v === 'nit' ? openNit() : v === 'mino' ? openMino() : v === 'pas' ? openPas() : v === 'mj' ? openMj() : go(v);
-};
-function railFold() {
-  const mini = !document.body.classList.contains('railmini');
-  if (!['game', 'tango', 'nit', 'mino', 'pas', 'mj', 'xwplay'].includes(view)) try { localStorage.railMini = mini ? '1' : '0'; } catch {}
-  document.body.classList.toggle('railmini', mini);
-}
-$('railFold').onclick = railFold;
-
-// The theme: Auto (the phone's), Svijetla, Tamna or a pastel (style.css). Igre's button steps Auto → Svijetla → Tamna
-// (from a pastel: Auto); ⋯ → Tema has a circle for each, its ink and its picked cell on its ground, and switches at once.
-// index.html sets it before the first paint.
-const SUN = '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
-  MOON = '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/>';
-const THEMES = [   // [data-theme, name, icon, ground, ink, picked cell]
-  ['', 'Auto', '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor"/>'],
-  ['light', 'Svijetla', SUN, '#f4f3f1', '#1d5fbf', '#bfd2f1'], ['dark', 'Tamna', MOON, '#111110', '#7fa8f0', '#284572'],
-  ['menta', 'Menta + breskva', SUN, '#eef7f2', '#1c654f', '#f9bb98'], ['lavanda', 'Lavanda + limun', SUN, '#f4f1fa', '#5e34b3', '#efc63c'],
-  ['nebo', 'Nebo + ruža', SUN, '#eef4fb', '#1f4f91', '#f4a9c3'], ['breskva', 'Breskva + kadulja', SUN, '#fbf1ea', '#933a17', '#9fd0ab'],
-  ['bombon', 'Bombon', SUN, '#f7f4fb', '#4545b8', '#cbb6f6'], ['ruza', 'Ruža + menta', SUN, '#fcf1f4', '#993256', '#93d7b8'],
-  ['lnoc', 'Pastelna noć', MOON, '#1c1a24', '#c9b9f7', '#55447f'], ['mnoc', 'Menta noć', MOON, '#141c1a', '#9fe3c8', '#6b4535']];
-for (const [t, name, , g, ink, cell] of THEMES) {
-  const b = document.createElement('button'), i = document.createElement('i');
-  b.role = 'radio'; b.title = b.ariaLabel = name; b.dataset.t = t;
-  i.style.background = t ? `linear-gradient(135deg, ${ink} 50%, ${cell} 50%)` : 'linear-gradient(135deg, #f4f3f1 50%, #111110 50%)';
-  if (t) i.style.boxShadow = `inset 0 0 0 4px ${g}`;
-  b.append(i); b.onclick = () => setTheme(t); $('themePick').append(b);
+// The theme: a colour and a time of day (style.css; index.html's paintTheme sets both before the first paint). Tema in the
+// header opens a panel, ⋯ in a game has the same choice. It applies at once and the panel stays, to try them out.
+const THEMES = [['pijesak', 'Pijesak', '#d1cabd', '#322d25'], ['menta', 'Menta', '#a8d7c4', '#13352a'], ['lavanda', 'Lavanda', '#cbc5ec', '#2e2943'], ['nebo', 'Nebo', '#b4ccef', '#1f2e44'],
+  ['breskva', 'Breskva', '#ebbfb0', '#41261c'], ['bombon', 'Bombon', '#dfbedd', '#3a2639'], ['ruza', 'Ruža', '#ebbcc7', '#41242c']];   // [data-theme, name, its ground by day and by night]
+const half = ([, , day, night]) => `linear-gradient(135deg, ${day} 50%, ${night} 50%)`;
+for (const box of [$('themes'), $('themePick')]) {
+  const when = Object.assign(document.createElement('div'), { className: 'seg' }), cols = Object.assign(document.createElement('div'), { className: 'cols' });
+  const add = (to, key, v, name) => {
+    const b = document.createElement('button');
+    b.dataset[key] = v;
+    b.append(name);
+    b.onclick = () => setTheme({ [key]: v });
+    to.append(b);
+    return b;
+  };
+  for (const [v, name] of [['auto', 'Auto'], ['dan', 'Dan'], ['noc', 'Noć']]) add(when, 'w', v, name);
+  for (const t of THEMES) { const i = document.createElement('i'); i.style.background = half(t); add(cols, 't', t[0], t[1]).prepend(i); }
+  box.append(when, cols);
 }
 function showTheme() {
-  const t = document.documentElement.dataset.theme || '', [, name, icon, g] = THEMES.find(x => x[0] === t) || THEMES[0];
-  for (const b of [$('themeBar'), $('themeRail')]) { b.querySelector('svg').innerHTML = icon; b.title = b.ariaLabel = `Tema: ${name}`; }
-  $('themeRail').querySelector('small').textContent = name;
-  $('themeName').querySelector('small').textContent = name;
-  for (const b of $('themePick').children) b.ariaChecked = b.dataset.t === t;
-  // the browser's bar: the chosen theme's ground, or back to each media query's own
-  document.querySelectorAll('meta[name=theme-color]').forEach((m, i) => m.content = t ? g : ['#f4f3f1', '#111110'][i]);
+  const { theme, when } = document.documentElement.dataset, t = THEMES.find(x => x[0] === theme) || THEMES[0];
+  $('themeBar').firstElementChild.style.background = half(t);
+  for (const b of document.querySelectorAll('#themes button, #themePick button')) b.ariaPressed = String(b.dataset.t ? b.dataset.t === t[0] : b.dataset.w === when);
+  document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--ground').trim();   // the browser's bar
 }
-function setTheme(t) {
-  if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
-  try { t ? localStorage.theme = t : localStorage.removeItem('theme'); } catch {}
+function setTheme({ t, w }) {
+  const d = document.documentElement.dataset;
+  paintTheme(t ?? d.theme, w ?? d.when);
+  try { localStorage.theme = d.theme; localStorage.themeWhen = d.when; } catch {}
   showTheme();
 }
-document.querySelectorAll('.theme').forEach(b => b.onclick = () => {
-  const i = THEMES.findIndex(x => x[0] === (document.documentElement.dataset.theme || ''));
-  setTheme(THEMES[i >= 0 && i < 2 ? i + 1 : 0][0]);
-});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { const d = document.documentElement.dataset; paintTheme(d.theme, d.when); showTheme(); });   // Auto
 showTheme();
-addEventListener('keydown', e => { if (e.key === '[' && !e.target.closest('input, textarea') && matchMedia('(min-width: 1100px)').matches) railFold(); });
+function themesOpen(on, tapped) {
+  $('themes').hidden = !on;
+  $('themeBar').ariaExpanded = String(on);
+  if (on && tapped && !reduced()) $('themes').animate([{ opacity: 0, transform: 'scale(.97)' }, {}], { duration: 160, easing: 'cubic-bezier(.23, 1, .32, 1)' });   // not from the keyboard
+}
+$('themeBar').onclick = e => themesOpen($('themes').hidden, e.detail > 0);
+addEventListener('click', e => { if (!$('themes').hidden && !e.target.closest('#themes, #themeBar')) themesOpen(false); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('themes').hidden) { themesOpen(false); $('themeBar').focus(); } });
 
-// Danas (Igre with the rail): a card per game (its picture, name and state; the whole card plays), today's top three
-// on a podium under it, the last sudokus.
-// A game's picture, drawn from its own pieces in its colour (currentColor): mockups/danas-kartice.html V6.
-const D_ART = {
-  sud: () => { let s = ''; const f = [0, 4, 8, 10, 15, 21, 23, 30, 33, 38, 40, 44, 47, 52, 56, 60, 63, 67, 70, 76, 80];
-    for (let i = 0; i < 81; i++) s += `<rect x="${i % 9 * 10 + (i % 9 / 3 | 0) * 2}" y="${(i / 9 | 0) * 10 + (i / 27 | 0) * 2}" width="9" height="9" rx="1.5" fill="currentColor" opacity="${f.includes(i) ? .9 : .14}"/>`;
-    return `<svg viewBox="0 0 94 94">${s}</svg>`; },
-  din: () => { let s = ''; const m = 'ESEDSDDESEDSSDDESEEDSESDDSEDSEESDSED';
-    for (let i = 0; i < 36; i++) { const x = i % 6 * 16 + 8, y = (i / 6 | 0) * 16 + 8;
-      s += `<rect x="${x - 7.5}" y="${y - 7.5}" width="15" height="15" rx="3" fill="currentColor" opacity=".1"/>`;
-      if (m[i] === 'E') s += `<ellipse cx="${x}" cy="${y + .5}" rx="4.2" ry="5.3" fill="currentColor"/>`;
-      if (m[i] === 'D') s += `<circle cx="${x}" cy="${y}" r="4.6" fill="none" stroke="currentColor" stroke-width="2"/>`; }
-    return `<svg viewBox="0 0 96 96">${s}</svg>`; },
-  nit: () => { let s = ''; for (let i = 0; i < 36; i++) s += `<circle cx="${i % 6 * 16 + 8}" cy="${(i / 6 | 0) * 16 + 8}" r="2" fill="currentColor" opacity=".25"/>`;
-    const p = [[0,0],[1,0],[2,0],[2,1],[1,1],[0,1],[0,2],[0,3],[1,3],[1,2],[2,2],[3,2],[3,1],[3,0],[4,0],[5,0],[5,1],[4,1],[4,2],[5,2],[5,3],[4,3],[3,3],[2,3]].map(([x, y]) => `${x * 16 + 8},${y * 16 + 8}`).join(' ');
-    return `<svg viewBox="0 0 96 96">${s}<polyline points="${p}" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8" cy="8" r="5" fill="currentColor"/></svg>`; },
-  min: () => { let s = ''; const g = '..1F2...1222..1x1....111.......1221..';
-    for (let i = 0; i < 36; i++) { const x = i % 6 * 16, y = (i / 6 | 0) * 16, c = g[i] || '.', open = c !== 'x' && c !== 'F' && (i % 6 + (i / 6 | 0)) % 3 !== 0;
-      s += `<rect x="${x + .5}" y="${y + .5}" width="15" height="15" rx="2.5" fill="currentColor" opacity="${open ? .08 : .35}"/>`;
-      if (open && /\d/.test(c)) s += `<text x="${x + 8}" y="${y + 12}" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">${c}</text>`;
-      if (c === 'F') s += `<path d="M${x + 6} ${y + 13}V${y + 3}l6 3-6 3" fill="currentColor"/>`; }
-    return `<svg viewBox="0 0 96 96">${s}</svg>`; },
-  pas: () => `<svg viewBox="0 0 110 90">${[-18, -6, 6, 18].map((r, i) => `<rect x="37" y="12" width="36" height="52" rx="4" transform="rotate(${r} 55 95)" fill="${i === 3 ? 'var(--surface)' : 'currentColor'}" opacity="${i === 3 ? 1 : .25 + i * .2}" stroke="currentColor" stroke-width="${i === 3 ? 1.5 : 0}"/>`).join('')}<path d="M68 47l-5-4.7a3 3 0 0 1 5-3.4 3 3 0 0 1 5 3.4z" fill="#c2352b" transform="rotate(18 55 95)"/></svg>`,
-  mj: () => `<svg viewBox="0 0 96 90">${[[0,2,0],[1,2,0],[2,2,0],[3,2,0],[.5,1,0],[1.5,1,0],[2.5,1,0],[1,0,0],[2,0,0],[1,1.2,1],[2,1.2,1],[1.5,.6,2]].map(([x, y, z]) => { const X = 8 + x * 20 - z * 3, Y = 10 + y * 24 - z * 3;
-    return `<rect x="${X + 2}" y="${Y + 2}" width="18" height="23" rx="3" fill="currentColor" opacity=".55"/><rect x="${X}" y="${Y}" width="18" height="23" rx="3" fill="var(--surface)" stroke="currentColor" stroke-opacity=".5"/><circle cx="${X + 9}" cy="${Y + 11.5}" r="4" fill="none" stroke="currentColor" stroke-width="1.6"/>`; }).join('')}</svg>`,
-};
-document.querySelectorAll('.gcard').forEach(c => c.querySelector('.gart').insertAdjacentHTML('afterbegin', D_ART[c.dataset.g]()));
-// The podium under a card: 2 · 1 · 3 from lbRows' rows (null: it did not load); above it a line: the note (Sudoku's level),
-// and your place when you are not on the podium.
-function throne(el, b, note) {
-  const top = b ? b.rows.filter(r => !r.classList.contains('apart')) : [], apart = b?.rows.find(r => r.classList.contains('apart'));
-  const step = p => { const r = top[p - 1], [, name = '', time = ''] = r ? [...r.children].map(x => x.textContent) : [];
-    const s = Object.assign(document.createElement('span'), { className: `p${p}${r ? '' : ' empty'}${r?.classList.contains('me') ? ' me' : ''}` });
-    s.append(...[[name.slice(0, 1).toUpperCase(), 'av'], [name, 'nm'], [time, 'tm'], [p, 'step']].map(([t, k]) => Object.assign(document.createElement('span'), { textContent: t, className: k })));
-    return s; };
-  el.querySelector('.gline').textContent = [note, !b ? 'Nije se učitalo' : !b.all ? 'Još nitko' : apart && `Ti si ${b.place}. · ${apart.children[2].textContent}`].filter(Boolean).join(' · ');
-  el.querySelector('.podium').replaceChildren(step(2), step(1), step(3));
-  el.querySelector('.podium').classList.remove('swap');
-}
-// Sudoku's, Dinango's and Minolovac's three levels (mockups/danas-razine.html V3): a bar with its name each, the one on the podium dark.
-// All three solved: each is a button inside the card's button (a span, so the card is not opened); it swaps the podium.
-const dPick = {};
-function levelBars(id, done, at) {
-  const pick = i => { dPick[id] = i; $(id).querySelector('.podium').classList.add('swap'); showToday(); };
-  $(id).querySelector('.glv').replaceChildren(...DAILY.map(([name], i) => {
-    const s = Object.assign(document.createElement('span'), { className: i === at ? 'on' : '' });
-    s.append(Object.assign(document.createElement('i'), { className: done[i] ? 'done' : '' }), name);
-    if (done.every(Boolean)) Object.assign(s, { role: 'button', tabIndex: 0, ariaPressed: i === at,
-      onclick: e => { e.stopPropagation(); pick(i); },
-      onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); pick(i); } } });
-    return s; }));
-}
-let todayAsk = 0;
-function showToday() {
-  const li = (a, b, cls = '') => { const x = document.createElement('li'); x.append(...[a, b].map((t, i) => Object.assign(document.createElement('span'), { textContent: t, className: i ? cls : '' }))); return x; };
-  $('dDate').textContent = new Date().toLocaleDateString('hr', { weekday: 'long', day: 'numeric', month: 'long' });
-  // Sudoku: three bars; its podium is the level picked (all three solved), else the last solved today, else the next to play
-  const lv = loadDays().levels, next = lv.findIndex(st => !st?.solvedAt), solved = lv.filter(st => st?.solvedAt).length;
-  const sLv = solved === 3 && dPick.gSud != null ? dPick.gSud : lv.reduce((a, st, i) => st?.solvedAt ? i : a, Math.max(next, 0));
-  levelBars('gSud', DAILY.map((_, i) => !!lv[i]?.solvedAt), sLv);
-  // the others: today's saved game, done or going; ms: your number on the board
-  const one = (key, done = g => g.solvedAt) => { const g = tLoad(key), on = g?.date === dayKey(); return { done: on && !!done(g), going: on && !!g.elapsed, ms: g?.elapsed }; };
-  const tl = tToday(), tNext = tl.findIndex(g => !g?.solvedAt), tSolved = tl.filter(g => g?.solvedAt).length;
-  const tLv = tSolved === 3 && dPick.gDin != null ? dPick.gDin : tl.reduce((a, g, i) => g?.solvedAt ? i : a, Math.max(tNext, 0));
-  levelBars('gDin', tl.map(g => !!g?.solvedAt), tLv);
-  const ml = mToday(), mNext = ml.findIndex(g => !g?.solvedAt), mSolved = ml.filter(g => g?.solvedAt).length;
-  const mLv = mSolved === 3 && dPick.gMino != null ? dPick.gMino : ml.reduce((a, g, i) => g?.solvedAt ? i : a, Math.max(mNext, 0));
-  levelBars('gMino', ml.map(g => !!g?.solvedAt), mLv);
-  const n = one('nitDaily'), p = one('pasDaily', g => g.endedAt), j = one('mjDaily');
-  p.ms = pasDone()[dayKey()];
-  const daily = (id, level, d, open, again, text = clock(d.ms ?? 0)) => ({ id, level, ms: d.done ? d.ms : null, badge: d.done ? ['✓ ' + text, 'ok'] : [d.going ? 'Nastavi' : 'Igraj', ''], open: d.done ? again : open });
-  const cards = [
-    { id: 'gSud', level: sLv, ms: lv[sLv]?.solvedAt ? lv[sLv].elapsed : null, badge: [solved === 3 ? '✓ 3 od 3' : `${solved} od 3`, solved === 3 ? 'ok' : ''],
-      open: () => next < 0 ? go('menu') : openDaily(next) },
-    { id: 'gDin', level: T_BOARD[tLv], ms: tl[tLv]?.solvedAt ? tl[tLv].elapsed : null, badge: [tSolved === 3 ? '✓ 3 od 3' : `${tSolved} od 3`, tSolved === 3 ? 'ok' : ''],
-      open: () => tNext < 0 ? go('tmenu') : openTango(tNext) },
-    daily('gNit', 4, n, openNit, nitGame),
-    { id: 'gMino', level: M_BOARD[mLv], ms: ml[mLv]?.solvedAt ? ml[mLv].elapsed : null, badge: [mSolved === 3 ? '✓ 3 od 3' : `${mSolved} od 3`, mSolved === 3 ? 'ok' : ''],
-      open: () => mNext < 0 ? minoGame() : openMino(mNext) },
-    daily('gPas', 6, p, openPas, pasGame, p.ms != null ? pScoreText(p.ms) : ''), daily('gMj', 7, j, openMj, mjGame)];
-  for (const c of cards) {
-    Object.assign($(c.id).querySelector('.gbadge'), { textContent: c.badge[0], className: 'gbadge ' + c.badge[1] });
-    $(c.id).onclick = () => c.open();
-  }
-  const games = xwGames(), keys = xwOwn(games).sort((a, b) => games[b].at - games[a].at), topics = xwGet('xwTopics'), day = xwDay();
-  // The daily crossword on top: its sheet, topic and where it stands; then your topics (two beside it, else three).
-  $('dXwDay').hidden = !day;
-  if (day) {
-    xwSheet($('dXwDay').firstChild, day.key.slice(4));
-    $('dXwDay').querySelector('b').textContent = `Na današnji dan: ${day.t.tema}`;
-    Object.assign($('dXwDay').querySelector('small'), { textContent: day.g ? xwDayState(day) : day.t.uvod, className: day.g?.done ? 'solved' : '' });
-    $('dXwDay').onclick = xwDayOpen;
-  }
-  $('dXw').replaceChildren(...keys.slice(0, day ? 2 : 3).map(k => {
-    const p = xwProgress(k, games), row = li(topics[k].tema, p.done ? `${XW_LV[p.lvl][0]} ✓` : `${p.n} od ${p.words.length}`, p.done ? 'solved' : '');
-    row.firstChild.prepend(stairs(p.lvl));
-    return row;
-  }));
-  if (!keys.length) $('dXw').append(li('Tema po izboru', 'Složi prvu', 'muted'));
-  const open = keys.find(k => !xwProgress(k, games).done);
-  Object.assign($('dXwGo'), day && !day.g?.done ? { textContent: day.g ? 'Nastavi dnevnu' : 'Igraj dnevnu', onclick: xwDayOpen }
-    : open ? { textContent: `Nastavi: ${topics[open].tema}`, onclick: () => xwOpen(open) } : { textContent: 'Odaberi temu', onclick: () => go('xw') });
-  const recent = saved().slice(0, 3);
-  $('dRecent').replaceChildren(...recent.length ? recent.map(historyItem) : [li('Još nema sudokua', '', 'muted')]);
-  // The podiums: each card's top three and you (6 small requests), asked anew each time.
-  const ask = ++todayAsk;
-  for (const c of cards) lbRows(dayKey(), c.level, 3, c.ms != null && lbName() ? { name: lbName(), ms: c.ms } : undefined)
-    .catch(() => null).then(b => ask === todayAsk && throne($(c.id), b, c.note));
-}
-$('tabGames').onclick = () => go('games');
-$('tabPast').onclick = () => go('past');
-$('menuBack').onclick = () => go('games');
-$('leadBack').onclick = () => go('menu');
-$('tileSudoku').onclick = () => go('menu');
-$('tileTango').onclick = () => go('tmenu');
-
-// Igre: a tile per game, with how today's daily stands.
-function showGames() {
-  window.inbox?.();   // duel.js (loaded after): challenges sent to the account
-  const solved = loadDays().levels.filter(st => st?.solvedAt).length, tSolved = tToday().filter(g => g?.solvedAt).length;
-  Object.assign($('tileSudoku').lastChild, { textContent: solved === 3 ? 'Dnevni riješen ✓' : `Dnevni ${solved} od 3`, className: solved === 3 ? 'solved' : '' });
-  Object.assign($('tileTango').lastChild, { textContent: tSolved === 3 ? 'Dnevni riješen ✓' : `Dnevni ${tSolved} od 3`, className: tSolved === 3 ? 'solved' : '' });
-  xwTile();
-  const n = tLoad('nitDaily'), nDone = n?.date === dayKey() && n.solvedAt;
-  Object.assign($('tileNit').lastChild, { className: nDone ? 'solved' : '',
-    textContent: nDone ? `✓ ${clock(n.elapsed)} · ${daysWord(streak(Object.keys(nitDone())))}` : n?.date === dayKey() && n.elapsed ? `U tijeku · ${clock(n.elapsed)}` : 'Dnevni čeka' });
-  const mSolved = mToday().filter(g => g?.solvedAt).length;
-  Object.assign($('tileMino').lastChild, { textContent: mSolved === 3 ? 'Dnevni riješen ✓' : `Dnevni ${mSolved} od 3`, className: mSolved === 3 ? 'solved' : '' });
-  const p = tLoad('pasDaily'), pDone = p?.date === dayKey() && p.endedAt;
-  Object.assign($('tilePas').lastChild, { className: pDone ? 'solved' : '',
-    textContent: pDone ? `✓ ${pScoreText(pasDone()[p.date])} · ${daysWord(streak(Object.keys(pasDone())))}` : p?.date === dayKey() && p.elapsed ? `U tijeku · ${clock(p.elapsed)}` : 'Dnevni čeka' });
-  const j = tLoad('mjDaily'), jDone = j?.date === dayKey() && j.solvedAt;
-  Object.assign($('tileMj').lastChild, { className: jDone ? 'solved' : '',
-    textContent: jDone ? `✓ ${clock(j.elapsed)} · ${daysWord(streak(Object.keys(mjDays())))}` : j?.date === dayKey() && j.elapsed ? `U tijeku · ${clock(j.elapsed)}` : 'Dnevni čeka' });
-  if (matchMedia('(min-width: 1100px)').matches) showToday();
-}
-matchMedia('(min-width: 1100px)').onchange = () => view === 'games' && showGames();   // a window made wider gets Danas
+$('leadBack').onclick = () => go('games');
 // Povijest: Dinango's, Nit's, Minolovac's, Pasijans's and Mahjong's finished dailies (newest first), then every sudoku.
 // Pasijans's: the cards up first when not all (its number is pScore), then the time.
 const pasLine = v => v < P_HOUR ? `Riješeno za ${clock(v)}` : `${52 - Math.floor(v / P_HOUR)} od 52 · ${clock(v % P_HOUR)}`;
 function showPast() {
-  [['tango', tangoDone(), 'tileTango'], ['nit', nitDone(), 'tileNit'], ['mino', minoDone(), 'tileMino'], ['pas', pasDone(), 'tilePas'], ['mj', mjDays(), 'tileMj']].forEach(([g, d, tile]) => {
+  [['tango', tangoDone(), 'din'], ['nit', nitDone(), 'nit'], ['mino', minoDone(), 'min'], ['pas', pasDone(), 'pas'], ['mj', mjDays(), 'mj']].forEach(([g, d, art]) => {
     const done = (g === 'tango' || g === 'mino' ? Object.entries(d).flatMap(([date, v]) => tDoneMs(v).map((ms, lv) => [date, ms, lv]).filter(x => x[1] != null).reverse()) : Object.entries(d))
       .sort((a, b) => a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0);
     $(g + 'PastTitle').hidden = $(g + 'Past').hidden = !done.length;
     $(g + 'Past').replaceChildren(...done.map(([date, ms, lv]) => {
       const li = document.createElement('li'), row = Object.assign(document.createElement('span'), { className: 'hrow' });
-      row.append($(tile).firstChild.cloneNode(true), Object.assign(document.createElement('span'), { className: 'hmeta' }));
-      row.firstChild.style.cssText = 'width: 56px; height: 56px; flex: none';
+      row.append(hArt(art), Object.assign(document.createElement('span'), { className: 'hmeta' }));
       row.lastChild.append(Object.assign(document.createElement('b'), { className: 'solved', textContent: g === 'pas' ? `${pasLine(ms)} ✓` : `Riješeno za ${clock(ms)} ✓` }),
         Object.assign(document.createElement('small'), { textContent: (lv === undefined ? 'Dnevni' : DAILY[lv][0]) + ' · ' + new Date(date + 'T12:00').toLocaleDateString('hr', { day: 'numeric', month: 'numeric', year: 'numeric' }) }));
       li.append(row);
@@ -389,16 +217,14 @@ async function claimDevice() {
   if (t && dev) fetch(LB.replace('scores?', 'rpc/claim_device'), { method: 'POST', body: JSON.stringify({ dev }),
     headers: { apikey: LB_KEY, Authorization: 'Bearer ' + t, 'Content-Profile': 'sudokuscan', 'Content-Type': 'application/json' } }).catch(() => {});
 }
-// The rail's row (bar's icon on the phone) and its dialog: Google when signed out, the account and Odjava when in.
+// The header's button and its dialog: Google when signed out, the account and Odjava when in.
 // The name is the Ljestvica's (sudokuName), else the email's first part.
 function showAcct() {
   const a = authGet(), name = lbName() || a?.email.split('@')[0] || '';
-  for (const b of [$('acctRail'), $('acctBar')]) {
-    b.classList.toggle('in', !!a);
-    b.querySelector('.av').textContent = (name[0] || '').toUpperCase();
-    b.title = b.ariaLabel = a ? 'Račun: ' + a.email : 'Prijava';
-  }
-  $('acctRail').querySelector('.t').textContent = a ? name : 'Prijava';
+  const b = $('acctBar');
+  b.classList.toggle('in', !!a);
+  b.querySelector('.av').textContent = (name[0] || '').toUpperCase();
+  b.title = b.ariaLabel = a ? 'Račun: ' + a.email : 'Prijava';
   $('acct').classList.toggle('in', !!a);
   $('acctWho').hidden = !name;
   $('acctWho').querySelector('.av').textContent = (name[0] || '').toUpperCase();
@@ -409,7 +235,7 @@ function showAcct() {
   $('acctSync').lastChild.textContent = !t ? 'Još nije spremljeno' : min < 1 ? 'Spremljeno upravo' : `Spremljeno prije ${min} min`;
   $('acctFine').textContent = a ? 'Odjava ne briše ništa s ovog uređaja.' : 'Bez prijave sve ostaje samo na ovom uređaju.';
 }
-for (const b of [$('acctRail'), $('acctBar')]) b.onclick = () => { showAcct(); $('acct').showModal(); };
+$('acctBar').onclick = () => { showAcct(); $('acct').showModal(); };
 $('acct').onclick = e => { if (e.target === $('acct')) $('acct').close(); };   // the backdrop (the content sits in a div)
 $('acctGoogle').onclick = signIn;
 $('acctOut').onclick = () => { signOut(); $('acct').close(); say('Odjavljen si. Sve odigrano ostaje na ovom uređaju.'); };
@@ -652,7 +478,7 @@ function runClimb(others, ms, ask, then) {
 }
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// Ljestvica (#lead, from the Sudoku menu): the menu's day (dayOn), one level (remembered), its top eight and you; solved on a
+// Ljestvica (#lead, from the home, of the game there): its day, one level (remembered), its top fifty and you; solved on a
 // later day, you as a ghost row where you would have been. Your row comes from your own record of that day
 // (ponytail: shown even if that time was solved before the name was set, so never sent; a sent flag in
 // the record if that ever confuses). Under it, your places on the last 7 days at that level, from one
@@ -660,22 +486,25 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 let rankLvl = 0, ranksAsk = 0;
 try { rankLvl = +localStorage.sudokuRankLvl || 0; } catch {}
 async function showRanks() {
-  dayOn ??= dayKey();   // a reload right here: no menu has set it yet
-  const day = dayOn, lvl = rankLvl, ask = ++ranksAsk, name = lbName(), mine = dailyDone()[`${day}/${lvl}`], late = dailyLate()[`${day}/${lvl}`];
+  dayOn ||= dayKey();   // a reload right here: no home has set it yet
+  const G = homeGame(), sud = G.g === 'sud', day = homeDay(G), lvl = G.board.length > 1 ? rankLvl : 0, ask = ++ranksAsk, name = lbName(), s = cardState(G, lvl, day === dayKey() ? G.today()[lvl] : readDay(day).levels[lvl], day);
+  $('ranksTitle').textContent = G.n;
+  $('ranksLv').hidden = G.board.length === 1;
+  $('week').hidden = !sud;
   $('ranksDate').textContent = day === dayKey() ? 'danas' : `${new Date(day + 'T12:00').toLocaleDateString('hr', { weekday: 'short' })} ${+day.slice(8)}. ${+day.slice(5, 7)}.`;
   [...$('ranksLv').children].forEach((b, i) => b.ariaPressed = String(i === lvl));
   $('weekLv').textContent = DAILY[lvl][0];
   const from = new Date();
   from.setDate(from.getDate() - 6);
   const [b, week] = await Promise.all([
-    lbRows(day, lvl, 8, late ? { name: name || 'Ti', ms: late.ms, ghost: true } : name && mine ? { name, ms: mine.ms } : null).catch(() => null),
-    lb(`select=day,ms&level=eq.${lvl}&day=gte.${dayKey(from)}`).then(r => r.ok ? r.json() : null).catch(() => null)]);
+    lbRows(day, G.board[lvl], 50, s.late ? { name: name || 'Ti', ms: s.ms, ghost: true } : name && s.done ? { name, ms: s.ms } : null).catch(() => null),
+    !sud ? null : lb(`select=day,ms&level=eq.${lvl}&day=gte.${dayKey(from)}`).then(r => r.ok ? r.json() : null).catch(() => null)]);
   if (ask !== ranksAsk) return;   // another day or level was asked for meanwhile
   $('ranks').ariaBusy = 'false';
   $('ranksCount').textContent = !b ? 'Nije se učitalo' : b.all ? players(b.all) : 'Još nitko';
   const rows = b?.rows ?? [], ol = $('ranksList');
   if (ol.innerHTML !== rows.map(li => li.outerHTML).join('')) ol.replaceChildren(...rows);   // the same rows stay put (no fade)
-  showWeek(week, lvl);
+  if (sud) showWeek(week, lvl);
 }
 // Your place on each of the last 7 days: medal colours for the podium, "(3)" solved later (where you would
 // have been), "–" not played, "…" today's under way. Without the network: ✓ for the days you played.

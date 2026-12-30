@@ -95,8 +95,6 @@ function nSvg(b, line, mini, ring) {
   });
   return out;
 }
-// The tile and its copies (the rail): a solved board, no numbers.
-{ const b = nMake('nit-tile'); document.querySelectorAll('#tileNit > svg, [data-tile="tileNit"] > svg:first-child').forEach(s => { s.setAttribute('viewBox', '-10 -10 380 380'); s.innerHTML = nSvg(b, b.path, true); }); }
 
 let ng = null, nUndo = [], nWon = false, nTip = null;   // the game on screen, its earlier lines, solved just now (the knots pop once), the open Savjet ({ k, line, c, title, text, act })
 const nSave = () => { try { localStorage[ng.date ? 'nitDaily' : 'nitGame'] = JSON.stringify(ng); } catch {} };
@@ -115,8 +113,7 @@ function nitGame() {
   if (!ng || ng.solvedAt) { ng = nNew(nMake('n' + Math.random())); nSave(); }
   nOpen('game');
 }
-$('tileNit').onclick = openNit;
-$('nitBack').onclick = () => go('games');
+$('nitBack').onclick = () => home('nit');
 $('nitNew').onclick = nitGame;
 
 function drawNit() {
