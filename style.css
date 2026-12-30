@@ -69,8 +69,8 @@
 /* By day a board is white on its pastel page; by night it keeps the surface. */
 :root[data-n="dan"] :is(#game, #tango, #nit, #mino, #xwplay, #analysis .awrap, #duel .dboard) { --surface: #fff; }
 [hidden] { display: none !important; }
-/* touch-action: no double-tap zoom (iPhone), pinch still zooms. On every element: Safari does not count on html's, and a scroller starts afresh. */
-* { box-sizing: border-box; touch-action: manipulation; }
+/* touch-action: no double-tap and no pinch zoom, only scrolling. On every element: Safari does not count on html's, and a scroller starts afresh. */
+* { box-sizing: border-box; touch-action: pan-x pan-y; }
 input[type="range"] { touch-action: pan-y; }   /* the browser's own: a sideways drag is the slider's */
 html { -webkit-text-size-adjust: 100%; background: var(--ground); }
 /* svh, never dvh: after a reload the installed app on Android keeps dvh (vh, lvh) 56px too tall, room for a browser bar it does not have. */
@@ -189,7 +189,7 @@ span.hrow { display: flex; align-items: center; }   /* a row that opens nothing 
 #lead h1 { margin: -4px 0 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
 #lead h1 small { color: var(--muted); font-size: 16px; font-weight: 500; letter-spacing: 0; }
 /* its sheets: ⋯, Nova igra, Skeniraj */
-.msheet .sheet { touch-action: manipulation; }
+.msheet .sheet { touch-action: pan-x pan-y; }
 .msheet h2 { margin: 8px 12px 12px; font-size: 18px; }
 .msheet .sheet > button, .msheet .btn { justify-content: flex-start; gap: 14px; min-height: 52px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: var(--text); font-weight: 500; }
 .msheet .sheet > button:disabled, #file:disabled + label[for="file"].btn { background: transparent; color: var(--muted); }

@@ -52,7 +52,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   assert.deepStrictEqual(await page.evaluate(() => [[...document.querySelectorAll('body, body *')].filter(e => getComputedStyle(e).touchAction === 'auto').map(e => e.id || e.tagName),
     [...document.querySelectorAll('input:not([type=checkbox], [type=range], [type=file], [readonly]), select:not(#xwLv), textarea')].filter(e => parseFloat(getComputedStyle(e).fontSize) < 16).map(e => e.id)]), [[], []], 'zoom: none on a double tap or a focused field');
   const pinch = v => page.evaluate(v => { go(v); const e = new Event('gesturestart', { cancelable: true }); dispatchEvent(e); return e.defaultPrevented; }, v);
-  assert.deepStrictEqual([await pinch('game'), await pinch('games')], [true, false], 'zoom: no pinch on the sudoku screen only');
+  assert.deepStrictEqual([await pinch('game'), await pinch('games')], [true, true], 'zoom: no pinch on any screen');
 
   // 0-keys. A computer keyboard: the cursor steps onto printed cells, wraps over the edge, stays after a digit;
   //         nothing happens under the veil, behind a dialog or off the board.
