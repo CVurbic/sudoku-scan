@@ -1647,6 +1647,7 @@ body.tight :is(.rules, #keys) { display: none; }
 .sx-box li .no { color: var(--muted); } .sx-box li.me .no { color: var(--text); }
 .sx-box li .dav { width: 28px; height: 28px; font-size: 13px; }
 #stNone { margin: 0 0 8px; color: var(--muted); }
+.sx-note { margin: -2px 0 6px; font-size: 13px; line-height: 1.3; color: var(--muted); }
 #stInvite { width: 100%; min-height: 44px; }
 .sx-cups { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); text-align: center; }
 .sx-cups figure { margin: 0; } .sx-cups figcaption { color: var(--muted); font-size: 13px; } .sx-cups figcaption b { display: block; color: var(--text); font-size: 15px; }
