@@ -45,14 +45,14 @@ function go(v) {
   ({ games: showGames, past: showPast, lead: showRanks, drill: showDrill, game: placeBubble, tango: drawTango, nit: drawNit, mino: drawMino, pas: drawPas, mj: drawMj, xw: showXw, xwplay: drawXw, duel: duelEnter, stats: showStats })[v]();
 }
 
-// Stairs: the sign of a level everywhere, 1, 2 or 3 bars in green, yellow, orange (Lagano, Srednje, Teško).
+// Stairs: the sign of a level everywhere, 1, 2 or 3 bars of 3 in green, yellow, orange (Lagano, Srednje, Teško); Vrlo teško (the sudoku's daily): 4 red ones.
 // grow: the level's own bar fills once (only on a solved card: rare, so it may please).
 function stairs(lvl, big, grow) {
-  const s = Object.assign(document.createElement('span'), { className: 'stairs' + (big ? ' big' : '') });
+  const s = Object.assign(document.createElement('span'), { className: 'stairs' + (big ? ' big' : '') + (lvl === 3 ? ' four' : '') });
   s.role = 'img';
-  s.ariaLabel = ['Lagano', 'Srednje', 'Teško'][lvl];
-  s.style.setProperty('--c', `var(${['--easy', '--medium', '--hard'][lvl]})`);
-  s.append(...[0, 1, 2].map(j => Object.assign(document.createElement('i'), { className: (j <= lvl ? 'f' : '') + (grow && j === lvl ? ' grow' : '') })));
+  s.ariaLabel = ['Lagano', 'Srednje', 'Teško', 'Vrlo teško'][lvl];
+  s.style.setProperty('--c', `var(${['--easy', '--medium', '--hard', '--expert'][lvl]})`);
+  s.append(...(lvl === 3 ? [0, 1, 2, 3] : [0, 1, 2]).map(j => Object.assign(document.createElement('i'), { className: (j <= lvl ? 'f' : '') + (grow && j === lvl ? ' grow' : '') })));
   return s;
 }
 document.querySelectorAll('[data-stairs]').forEach(el => el.replaceWith(stairs(+el.dataset.stairs)));   // the markup's level signs
@@ -144,9 +144,9 @@ const LB = 'https://fgllmnemukhouwyebfop.supabase.co/rest/v1/scores?', LB_KEY = 
 const lb = (q, o = {}) => fetch(LB + q, { ...o, headers: { apikey: LB_KEY, 'Accept-Profile': 'sudokuscan', 'Content-Profile': 'sudokuscan',
   'Content-Type': 'application/json', ...o.headers } });
 const lbName = () => { try { return localStorage.sudokuName || ''; } catch { return ''; } };
-// Level 3 is Dinango's daily, 4 Nit's, 5 Minolovac's (up to 26. 11. 2026; then 11-13 per level, as Dinango's 8-10), 6 Pasijans's, 7 Mahjong's (one a day each); the solved card's result is lbNow: { day, level, ms }.
+// Level 3 is Dinango's daily, 4 Nit's, 5 Minolovac's (up to 26. 11. 2026; then 11-13 per level, as Dinango's 8-10), 6 Pasijans's, 7 Mahjong's (one a day each), 14 the sudoku's Vrlo teško (sudBoard); the solved card's result is lbNow: { day, level, ms }.
 // Pasijans's ms is cards first, then time (pScore): shown as such (lvClock).
-const lvName = l => l >= 11 ? 'Minolovac ' + M_LV[l - 11][0].toLowerCase() : l >= 8 ? 'Dinango ' + DAILY[l - 8][0].toLowerCase() : l === 3 ? 'Dinango' : l === 4 ? 'Nit' : l === 5 ? 'Minolovac' : l === 6 ? 'Pasijans' : l === 7 ? 'Mahjong' : DAILY[l][0].toLowerCase();
+const lvName = l => l === 14 ? DAILY[3][0].toLowerCase() : l >= 11 ? 'Minolovac ' + M_LV[l - 11][0].toLowerCase() : l >= 8 ? 'Dinango ' + DAILY[l - 8][0].toLowerCase() : l === 3 ? 'Dinango' : l === 4 ? 'Nit' : l === 5 ? 'Minolovac' : l === 6 ? 'Pasijans' : l === 7 ? 'Mahjong' : DAILY[l][0].toLowerCase();
 const lvClock = (l, ms) => l === 6 ? pScoreText(ms) : clock(ms);
 let lbNow = null;
 function lbQueue(day, level, ms) {
@@ -492,9 +492,10 @@ let rankLvl = 0, ranksAsk = 0;
 try { rankLvl = +localStorage.sudokuRankLvl || 0; } catch {}
 async function showRanks() {
   dayOn ||= dayKey();   // a reload right here: no home has set it yet
-  const G = homeGame(), sud = G.g === 'sud', day = homeDay(G), lvl = G.board.length > 1 ? rankLvl : 0, ask = ++ranksAsk, name = lbName(), s = cardState(G, lvl, day === dayKey() ? G.today()[lvl] : readDay(day).levels[lvl], day);
+  const G = homeGame(), sud = G.g === 'sud', day = homeDay(G), lvls = sud ? levelsOn(day) : G.board.length, lvl = Math.min(rankLvl, lvls - 1), ask = ++ranksAsk, name = lbName(), s = cardState(G, lvl, day === dayKey() ? G.today()[lvl] : readDay(day).levels[lvl], day);
   $('ranksTitle').textContent = G.n;
   $('ranksLv').hidden = G.board.length === 1;
+  $('ranksLv').lastElementChild.hidden = lvls < 4;
   $('week').hidden = !sud;
   $('ranksDate').textContent = day === dayKey() ? 'danas' : `${new Date(day + 'T12:00').toLocaleDateString('hr', { weekday: 'short' })} ${+day.slice(8)}. ${+day.slice(5, 7)}.`;
   [...$('ranksLv').children].forEach((b, i) => b.ariaPressed = String(i === lvl));
@@ -503,7 +504,7 @@ async function showRanks() {
   from.setDate(from.getDate() - 6);
   const [b, week] = await Promise.all([
     lbRows(day, G.board[lvl], 50, s.late ? { name: name || 'Ti', ms: s.ms, ghost: true } : name && s.done ? { name, ms: s.ms } : null).catch(() => null),
-    !sud ? null : lb(`select=day,ms&level=eq.${lvl}&day=gte.${dayKey(from)}`).then(r => r.ok ? r.json() : null).catch(() => null)]);
+    !sud ? null : lb(`select=day,ms&level=eq.${G.board[lvl]}&day=gte.${dayKey(from)}`).then(r => r.ok ? r.json() : null).catch(() => null)]);
   if (ask !== ranksAsk) return;   // another day or level was asked for meanwhile
   $('ranks').ariaBusy = 'false';
   $('ranksCount').textContent = !b ? 'Nije se učitalo' : b.all ? players(b.all) : 'Još nitko';

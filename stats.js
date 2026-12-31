@@ -44,7 +44,7 @@ async function friendRecords() {
   const me = authGet()?.id;
   const [f, r] = await Promise.all([social(`friends?select=friend_id,name&user_id=eq.${me}&order=name`), social('rpc/friend_records', { method: 'POST', body: '{}' })]);
   if (!f?.ok || !r?.ok) return null;
-  const rows = await r.json(), best = id => [0, 1, 2].map(l => rows.find(x => x.user_id === id && x.level === l)?.ms ?? null);
+  const rows = await r.json(), best = id => [0, 1, 2, 3].map(l => rows.find(x => x.user_id === id && x.level === sudBoard(l))?.ms ?? null);
   // Mine: this device may know a time the Ljestvica does not (no name given, not claimed yet).
   const mine = best(me).map((ms, l) => { const t = Math.min(ms ?? Infinity, ...solves(l).filter(s => s.date).map(s => s.ms)); return t < Infinity ? t : null; });
   return [{ name: 'Ti', me: true, best: mine }, ...(await f.json()).map(p => ({ name: p.name, best: best(p.friend_id) }))];
@@ -53,7 +53,7 @@ const ranked = (people, l) => people.filter(p => p.best[l] != null).sort((a, b) 
 // The profile's row: the record closest to being mine.
 function recordsLine(people) {
   if (!people || people.length < 2) return 'Tvoja vremena i nizovi';
-  const gaps = [0, 1, 2].map(l => { const top = ranked(people, l)[0]; return top && !top.me && people[0].best[l] != null ? [people[0].best[l] - top.best[l], l] : null; }).filter(Boolean);
+  const gaps = [0, 1, 2, 3].map(l => { const top = ranked(people, l)[0]; return top && !top.me && people[0].best[l] != null ? [people[0].best[l] - top.best[l], l] : null; }).filter(Boolean);
   if (!gaps.length) return 'Tvoja vremena i usporedba s prijateljima';
   const [ms, l] = gaps.sort((a, b) => a[0] - b[0])[0];
   return `${LEVELS[l][1]}: fali ti ${ms < 60000 ? Math.max(1, Math.ceil(ms / 1000)) + '\u00a0s' : clock(ms)}`;
@@ -87,9 +87,10 @@ function drawStats() {
   const name = lbName() || authGet()?.email.split('@')[0] || '';
   $('stAv').textContent = (name[0] || '?').toUpperCase();
   $('stName').textContent = name;
-  $('stTime').textContent = [0, 1, 2].some(i => solves(i).length) ? `Uz sudoku ${playTime()}` : 'Riješi prvi dnevni i statistika kreće';
+  $('stTime').textContent = [0, 1, 2, 3].some(i => solves(i).length) ? `Uz sudoku ${playTime()}` : 'Riješi prvi dnevni i statistika kreće';
   [...$('stPills').children].forEach((b, i) => b.ariaPressed = String(i === l));
   $('stBody').dataset.l = l;
+  $('stScore').parentNode.hidden = l === 3;   // no duels at Vrlo teško
   const cards = [['Riješeno', now.n, change(now.n, was?.n)], ['Najbolje vrijeme', now.best == null ? '–' : clock(now.best), change(now.best, was?.best, true)],
     ['Prosjek zadnjih 10', now.avg == null ? '–' : clock(now.avg), change(now.avg, was?.avg, true)], ['Najduži niz dana', now.run, change(now.run, was?.run)]];
   $('stCards').replaceChildren(...cards.map(([label, value, delta], i) => {
@@ -125,7 +126,7 @@ function drawStats() {
 }
 async function showStats() {
   if (!authGet()) return go('games');
-  stLvl ??= Math.max(0, [0, 1, 2].map(l => solves(l).at(-1)?.at || 0).reduce((best, at, l, a) => at > a[best] ? l : best, 0));   // the level played last
+  stLvl ??= Math.max(0, [0, 1, 2, 3].map(l => solves(l).at(-1)?.at || 0).reduce((best, at, l, a) => at > a[best] ? l : best, 0));   // the level played last
   const ask = ++stAsk;
   stPeople = undefined;
   drawStats();

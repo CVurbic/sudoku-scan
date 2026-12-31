@@ -9,8 +9,11 @@ const PRINTED = '070500106001040000005701000102000030304912605050000201000109400
 const HW_GIVENS = '000000082830060017010090003000700051020508030540003000300080060690030074450000000';
 const HW_FULL = '764351982839264517215897643983726451126548739547913826372489165698135274451672398';
 
+// Four dailies a day are from 1. 1. 2027. on (EXTREME_FROM): before 3. 1. the whole test, here and in the pages, runs two days ahead.
+const AHEAD = "if (Date.now() < +new Date(2027, 0, 3)) { const D = Date, now = () => D.now() + 1728e5; Date = class extends D { constructor(...a) { a.length ? super(...a) : super(now()); } static now() { return now(); } }; }";
+(0, eval)(AHEAD);
 const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u => u === '/' ? 'index.html' : u)(q.url.split('?')[0])),   // ?s= share links
-  (e, d) => e ? (s.writeHead(404), s.end()) : (s.writeHead(200), s.end(d)))).listen(8768);
+  (e, d) => e ? (s.writeHead(404), s.end()) : (s.writeHead(200), s.end(/^\/(\?|$)/.test(q.url) ? String(d).replace('<head>', '<head><script>' + AHEAD + '</script>') : d)))).listen(8768);
 
 (async () => {
   const browser = await puppeteer.launch({ executablePath: CHROME, headless: true });
@@ -389,6 +392,20 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   const pooled = await page.evaluate(() => { const t = performance.now(), p = makeDaily('2027-03-14', 2);
     return { ms: performance.now() - t, unique: solve(p.givens).length === 1, diff: p.diff, days: HARD_TRIES.length / 2 }; });
   assert.ok(pooled.unique && pooled.diff >= 55 && pooled.diff < 80 && pooled.days >= 730 && pooled.ms < 2000, 'pooled Teško: ' + JSON.stringify(pooled));
+  // Vrlo teško (extreme.js): a year of them, none twice, each with one solution and past Teško; not before EXTREME_FROM, and
+  // the list starts again after its end; on the leaderboard it is level 14; Dinango and the rest keep three levels.
+  const extreme = await page.evaluate(() => {
+    const t = performance.now(), n = EXTREME.length / 53, at = i => { const d = new Date(EXTREME_FROM + 'T12:00'); d.setDate(d.getDate() + i); return dayKey(d); };
+    const all = Array.from({ length: n }, (_, i) => makeDaily(at(i), 3));
+    return { n, ms: (performance.now() - t) / n, twice: n - new Set(all.map(p => p.givens.join(''))).size,
+      bad: all.filter(p => p.givens.length !== 81 || solve(p.givens).length !== 1 || p.diff < 80 || p.givens.some((d, i) => d && d !== p.solution[i])).length,
+      layout: dayLayout(at(5), 3).join('') === all[5].givens.map(d => +!!d).join(''), again: makeDaily(at(n), 3).givens.join('') === all[0].givens.join(''),
+      levels: [levelsOn('2026-12-31'), levelsOn('2027-01-01'), readDay('2026-12-31').levels.length, readDay('2027-01-01').levels.length],
+      boards: HOME.map(G => G.board.join()), names: [lvName(14), stairs(3).children.length, stairs(2).children.length] };
+  });
+  assert.ok(extreme.n >= 365 && extreme.ms < 500, 'Vrlo teško: ' + JSON.stringify(extreme));
+  assert.deepStrictEqual([extreme.twice, extreme.bad, extreme.layout, extreme.again, extreme.levels, extreme.names], [0, 0, true, true, [3, 4, 3, 4], ['vrlo teško', 4, 3]], 'Vrlo teško: ' + JSON.stringify(extreme));
+  assert.deepStrictEqual(extreme.boards.slice(0, 2), ['0,1,2,14', '8,9,10'], 'Vrlo teško: board numbers');
   // The menu's boards (layouts.js, pool.js): the givens' cells of what the generator makes, today and some day ahead; all days listed.
   const layouts = await page.evaluate(() => [dayKey(), '2027-06-30', '2028-10-01'].flatMap(d => [0, 1, 2].map(l =>
     dayLayout(d, l).join('') === makeDaily(d, l).givens.map(x => +!!x).join(''))).concat(DAILY_LAYOUTS.length === HARD_TRIES.length / 2 * 48, dayLayout('2030-01-01', 0) === null));
@@ -398,10 +415,10 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   // The cards: Lagano in the middle first; another one is chosen, not opened; the button speaks of the one chosen; arrows too.
   await page.click('#modeDaily');
   const cardNow = () => page.evaluate(() => [cardLvl, cardGo.textContent, [...homeDays.querySelectorAll('.pick')].map(b => b.ariaCurrent).join()]);
-  assert.deepStrictEqual(await cardNow(), [0, 'Igraj lagano', 'true,false,false'], 'cards: Lagano first');
+  assert.deepStrictEqual(await cardNow(), [0, 'Igraj lagano', 'true,false,false,false'], 'cards: Lagano first');
   await page.evaluate(() => homeDays.children[2].querySelector('.pick').click());
   await page.waitForFunction(() => cardLvl === 2);
-  assert.deepStrictEqual([await cardNow(), await page.evaluate(() => view)], [[2, 'Igraj teško', 'false,false,true'], 'games'], 'cards: a tap beside chooses');
+  assert.deepStrictEqual([await cardNow(), await page.evaluate(() => view)], [[2, 'Igraj teško', 'false,false,true,false'], 'games'], 'cards: a tap beside chooses');
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
   assert.strictEqual(await page.evaluate(() => cardLvl), 0, 'cards: arrows');
@@ -479,13 +496,17 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
     const keep = days.levels.slice();
     days.levels[1] = { elapsed: 61000, solvedAt: 1 }; days.levels[2] = { elapsed: 125000, solvedAt: 1 };
     solvedButtons();
+    const on = solvedLevel.textContent;   // Vrlo teško is what is left
+    days.levels[3] = { elapsed: 754000, solvedAt: 1 };
+    solvedButtons();
     await new Promise(r => setTimeout(r, 300));
-    const r = [solvedLevel.hidden, solvedShare.className, solvedShare.textContent, shareMsg.text.split('\n').slice(1), shareMsg.url === location.origin + location.pathname];
+    const r = [solvedLevel.hidden, solvedShare.className, solvedShare.textContent, shareMsg.text.split('\n').slice(1), shareMsg.url === location.origin + location.pathname, on];
     days.levels = keep; solvedButtons();
     return r;
   });
-  assert.deepStrictEqual(allDone.slice(0, 3), [true, '', 'Podijeli'], 'all three done: Podijeli first');
-  assert.ok(/^Lagano .+,Srednje 1:01 \(\d+\. od \d+\),Teško 2:05$/.test(allDone[3].join()) && allDone[4], 'all three done: ' + allDone[3].join(' | '));
+  assert.deepStrictEqual(allDone.slice(0, 3), [true, '', 'Podijeli'], 'all four done: Podijeli first');
+  assert.strictEqual(allDone[5], 'Vrlo teško', 'after Teško: on to Vrlo teško');
+  assert.ok(/^Lagano .+,Srednje 1:01 \(\d+\. od \d+\),Teško 2:05,Vrlo teško 12:34$/.test(allDone[3].join()) && allDone[4], 'all four done: ' + allDone[3].join(' | '));
   await page.emulateMediaFeatures([]);   // the climb is an animation: motion on again for it
   // The climb with someone to pass (Teško: 3 faster, 2 slower): under way, a tap on the line lands it at once.
   const climb = await page.evaluate(async () => {
@@ -521,7 +542,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   // The stamp on each card: your place and time where solved (Lagano), else how many solved it; noted as seen. Beside them that
   // card's Ljestvica: the first six, or five and you.
   await page.waitForFunction(() => homeDays.querySelector('.stamp b').textContent === '7.', { timeout: 10000 });   // the times from before the game first, then the new ones
-  assert.deepStrictEqual(await page.evaluate(() => [...homeDays.children].map(c => c.querySelector('.stamp').textContent.replace(/\d+:\d\d$/, 'm:ss'))), ['7.m:ss', '?1 riješilo', '?još nitko'], 'stamps: place, solved by');
+  assert.deepStrictEqual(await page.evaluate(() => [...homeDays.children].map(c => c.querySelector('.stamp').textContent.replace(/\d+:\d\d$/, 'm:ss'))), ['7.m:ss', '?1 riješilo', '?još nitko', '?još nitko'], 'stamps: place, solved by');
   const rank = l => page.evaluate(l => { toCard(l, true); return [rankTitle.textContent, rankAll.hidden || rankAll.textContent, [...rankBox.querySelectorAll('li')].map(li => li.className + ':' + li.children[0].textContent + li.children[1].textContent).join(' ')]; }, l);
   assert.deepStrictEqual(await rank(0), ['Ljestvica, lagano', 'Svih 7', 'first:1P0 :2P1 me:7Chris'], 'home Ljestvica: on Dnevni two and you, last');
   assert.deepStrictEqual(await rank(1), ['Ljestvica, srednje', true, 'first:1Chris'], 'home Ljestvica: the card chosen');
@@ -578,7 +599,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
     'yesterday\'s daily: yours only, "bio bi 2.", ghost row, on to today\'s; the calendar marks it');
   // Another day says so, and all solved: back to today's; today all solved: on to the next game.
   const ends = await page.evaluate(() => {
-    const was = localStorage.sudokuDays, y = dayOn, all = [0, 1, 2].map(() => ({ givens: '0'.repeat(81), values: '1'.repeat(81), elapsed: 9000, solvedAt: 1 }));
+    const was = localStorage.sudokuDays, y = dayOn, all = [0, 1, 2, 3].map(() => ({ givens: '0'.repeat(81), values: '1'.repeat(81), elapsed: 9000, solvedAt: 1 }));
     localStorage.sudokuDays = JSON.stringify({ ...JSON.parse(was), [y]: all, [dayKey()]: all });
     drawHome();
     const r = [dayLate.hidden, cardGo.textContent];
@@ -592,6 +613,37 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await page.evaluate(() => { toCard(1, true); ranksBtn.click(); });
   assert.deepStrictEqual(await page.evaluate(() => [view, rankLvl, ranksDate.textContent]), ['lead', 1, 'danas'], 'Ljestvica: at the card\'s level');
   await page.click('#leadBack');
+  // Vrlo teško played: a card, sent as level 14, its Ljestvica and week; a day from before it has three cards, three levels and its tick.
+  const hardest = await page.evaluate(async () => {
+    const was = [localStorage.sudokuDays, localStorage.sudokuDailyDone], wait = f => new Promise(r => { const t = () => f() ? r() : setTimeout(t, 20); t(); });
+    dayOn = dayKey(); homeCal = true; home('sud');
+    toCard(3, true);
+    const r = [cardGo.textContent, $('hcards').classList.contains('four')];
+    cardGo.click();
+    await wait(() => view === 'game' && !veil.hidden);
+    r.push(task.level, hintBtn.hidden);
+    veilGo.click();
+    daily.elapsed = 754000;
+    task.solution.forEach((v, i) => { if (!task.givens[i]) { sel = i; setCell(v); } });
+    await wait(() => lbDb.some(x => x.level === 14 && x.name === 'Chris') && solved.open);
+    r.push(!!dailyDone()[dayKey() + '/3'], lbDb.some(x => x.level === 3));
+    solvedMenu.click();
+    rankLvl = 3; await showRanks();
+    r.push(ranksList.children.length, ranksLv.children[3].hidden, weekDays.lastChild.lastChild.textContent);
+    const old = '2026-12-30', done = JSON.parse(localStorage.sudokuDailyDone);
+    for (const l of [0, 1, 2]) done[old + '/' + l] = { ms: 60000 };
+    localStorage.sudokuDailyDone = JSON.stringify(done);
+    r.push(cell(old).classList.contains('full'));
+    dayOn = old; home('sud');
+    r.push(homeDays.children.length, $('hcards').classList.contains('four'));
+    await showRanks();
+    r.push(ranksLv.children[3].hidden, [...ranksLv.children].findIndex(b => b.ariaPressed === 'true'));
+    [localStorage.sudokuDays, localStorage.sudokuDailyDone] = was;
+    lbDb.splice(lbDb.findIndex(x => x.level === 14), 1);
+    rankLvl = 0; homeCal = false; dayOn = dayKey(); go('games'); home('sud');
+    return r;
+  });
+  assert.deepStrictEqual(hardest, ['Igraj vrlo teško', true, 3, true, true, false, 1, false, '1', true, 3, false, true, 2], 'Vrlo teško: played, sent, old day');
   await page.evaluate(() => { dayOn = dayKey(); days = readDay(); });
   console.log(`daily: same puzzles per date, levels ${gen.diffs.join("/")}%, on the board under the veil + Kreni, solo, duplicates only, clock (stands under the veil, ‖ pauses), "${card[1]}"; board: name once, top five + you, offline queue; Ljestvica: days, levels; typed in again → the daily`);
 
@@ -743,7 +795,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   }).filter(r => r !== 'true,true,true,true,true')), [], 'nit: same board per date, a full path, one solution, 7-12 knots, fast');
   console.log('nit: a board per date, the path over every cell, one way only');
   await page.click('#tileTango');
-  assert.deepStrictEqual(await page.evaluate(() => [view, menuTitle.textContent, homeDays.children.length, cardGo.textContent, tileTango.ariaCurrent, scanBtn.hidden, menuDate.textContent.endsWith('Riješeno 0 od 12')]),
+  assert.deepStrictEqual(await page.evaluate(() => [view, menuTitle.textContent, homeDays.children.length, cardGo.textContent, tileTango.ariaCurrent, scanBtn.hidden, menuDate.textContent.endsWith('Riješeno 0 od 13')]),
     ['games', 'Dinango', 3, 'Igraj lagano', 'true', true, true], 'tango: the strip shows its three cards, no sudoku tools');
   await page.click('#cardGo');
   await page.waitForFunction(() => view === 'tango');
@@ -1228,7 +1280,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   assert.ok(await page.evaluate(() => $('top').hidden), 'header: not over a game');
   await page.click('#tangoBack');
   assert.strictEqual(await page.evaluate(() => homeGame().g), 'din', 'a game leads back to its cards');
-  assert.deepStrictEqual(await page.evaluate(() => {   // all twelve solved
+  assert.deepStrictEqual(await page.evaluate(() => {   // all thirteen solved
     const was = HOME.map(G => G.today);
     HOME.forEach(G => G.today = () => G.board.map(() => ({ solvedAt: 1, elapsed: 60000, givens: '0'.repeat(81), values: '1'.repeat(81) })));
     drawHome();

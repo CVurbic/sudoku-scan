@@ -799,6 +799,7 @@ function miniSvg(s, cls = '') {
 function dayLayout(date, lvl) {
   const day = (Date.parse(date) - Date.parse(NEW_TECH)) / 864e5,
     s = day >= 0 && typeof DAILY_LAYOUTS === 'string' ? DAILY_LAYOUTS.substr((day * 3 + lvl) * 16, 16) : '';
+  if (lvl === 3) return extremeGivens(date).map(d => +!!d);
   return s.length === 16 ? [...[...s].reduce((n, c) => n * 36n + BigInt(parseInt(c, 36)), 0n).toString(2).padStart(81, '0')].map(Number) : null;
 }
 // A level's look when there is no sudoku to show (Nova igra; a daily past the list): as many givens as the
@@ -1278,11 +1279,11 @@ function checkSolved() {
   setTimeout(() => celebrated === key && $('solved').showModal(), wait + 200);   // not if the game was left meanwhile
 }
 // The card's buttons. A game: the next one. Today's daily: on to the next level not solved yet, and the
-// result to share (quietly while levels are left, as the main button once all three are done). A scan: close.
+// result to share (quietly while levels are left, as the main button once all are done). A scan: close.
 function solvedButtons() {
   // an older day's: on to today's (its first level not solved), to play on time; no sharing
   const late = task.daily && task.daily !== dayKey(), today = late && readDay().levels.findIndex(st => !st?.solvedAt),
-    next = late ? (today < 0 ? undefined : today) : task.daily ? [1, 2].map(k => (task.level + k) % 3).find(i => !days.levels[i]?.solvedAt) : undefined;
+    next = late ? (today < 0 ? undefined : today) : task.daily ? days.levels.map((_, k) => (task.level + k) % days.levels.length).find(i => !days.levels[i]?.solvedAt) : undefined;
   $('solvedClose').hidden = !!(task.random || task.daily);
   $('solvedNext').hidden = !task.random;
   $('solvedNext').textContent = task.drill ? 'Nova vježba' : 'Nova igra';
@@ -1300,16 +1301,16 @@ function solvedButtons() {
 }
 // The day's result as text + link, made before the tap (the share sheet wants the tap itself, with no
 // network wait in between): this level, linked to this very daily (opened today, a friend plays it as the
-// daily); all three once done, linked to the app. Places only with a name on the board, after it is sent.
+// daily); all of them once done, linked to the app. Places only with a name on the board, after it is sent.
 let shareMsg = null;
 async function prepShare(all) {
-  const name = lbName(), lv = all ? [0, 1, 2] : [task.level], ms = i => days.levels[i].elapsed,
+  const name = lbName(), lv = all ? days.levels.map((_, i) => i) : [task.level], ms = i => days.levels[i].elapsed,
     url = all ? location.origin + location.pathname : shareLink(task.givens, `${days.date}.${task.level}`);
   const make = places => ({ url, text: [`Sudoku Scan · dnevni ${new Date().toLocaleDateString('hr', { day: 'numeric', month: 'numeric' })}`,
     ...lv.map((i, k) => `${DAILY[i][0]} ${clock(ms(i))}${places[k]?.all ? ` (${places[k].place}. od ${places[k].all})` : ''}`), ...all ? [] : ['Možeš li brže?']].join('\n') });
   shareMsg = make([]);
   if (!name || !await lbFlush()) return;
-  shareMsg = make(await Promise.all(lv.map(i => lbRows(days.date, i, 0, { name, ms: ms(i) }).catch(() => null))));
+  shareMsg = make(await Promise.all(lv.map(i => lbRows(days.date, sudBoard(i), 0, { name, ms: ms(i) }).catch(() => null))));
 }
 $('solvedShare').onclick = async () => {
   const btn = $('solvedShare'), label = btn.lastChild.textContent, { text, url } = shareMsg;
@@ -1366,13 +1367,21 @@ function markConflicts() {
   });
 }
 
-// --- Daily sudoku: three a day (Lagano, Srednje, Teško), the same for everyone on a date, generated
+// --- Daily sudoku: three a day (Lagano, Srednje, Teško) and from EXTREME_FROM on a fourth, Vrlo teško; the same for everyone on a date, generated
 // from the date alone (no server). Solo: no help, only duplicates marked; a full board without
 // duplicates is the solution (it is unique). A card says the rules first; the timer starts on "Kreni"
 // and runs only while the sudoku is on screen. ---
 // Per level: [name, givens to keep, accepted difficulty from, to] (hard: still solvable with the
 // techniques the hints know).
-const DAILY = [['Lagano', 36, 0, 30], ['Srednje', 28, 30, 55], ['Teško', 22, 55, 80]];
+const DAILY = [['Lagano', 36, 0, 30], ['Srednje', 28, 30, 55], ['Teško', 22, 55, 80], ['Vrlo teško', 22, 80, 101]];
+// Vrlo teško is not generated here but listed ahead (extreme.js): it needs techniques the hints do not know, and a phone
+// would search for minutes. The days before it keep their three levels.
+const EXTREME_FROM = '2027-01-01';
+const levelsOn = (date = dayKey()) => date >= EXTREME_FROM && typeof EXTREME === 'string' ? 4 : 3;
+const sudBoard = lvl => lvl === 3 ? 14 : lvl;   // a daily's level on the leaderboard (3 is an old Dinango there)
+const digits81 = s => [...[...s].reduce((n, c) => n * 36n + BigInt(parseInt(c, 36)), 0n).toString().padStart(81, '0')].map(Number);   // base 36 → 81 digits
+// shortcut: a year of them, then the same ones again; run notes/ekstremno/godina.js before 2028.
+const extremeGivens = date => digits81(EXTREME.substr((Date.parse(date) - Date.parse(EXTREME_FROM)) / 864e5 % (EXTREME.length / 53) * 53, 53));
 function rng(seed) {   // mulberry32: the same numbers from the same seed on every device
   let a = seed >>> 0;
   return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -1407,6 +1416,10 @@ const HARD_TRIES = '030k060803030s110z041q070d090t0c0a3c0o0l0k0e1a0v060r170f1t00
 // Date "YYYY-MM-DD" + level → { givens, solution, diff }: the first try in the level's difficulty range
 // wins, else the closest one. ponytail: up to ~3 s for Teško (computer); made once a day, then kept in the day's save.
 function makeDaily(date, lvl) {
+  if (lvl === 3) {
+    const givens = extremeGivens(date), [solution] = solve(givens);
+    return { givens, solution, diff: difficulty(givens, solution) };
+  }
   const [, , lo, hi] = DAILY[lvl], day = (Date.parse(date) - Date.parse(NEW_TECH)) / 864e5;
   const pooled = lvl === 2 && day >= 0 ? parseInt(HARD_TRIES.substr(day * 2, 2), 36) : NaN;
   if (pooled >= 0) return dailyTry(date, lvl, pooled);
@@ -1422,7 +1435,7 @@ const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1
 const clock = ms => { const t = Math.floor(ms / 1000), h = t / 3600 | 0, m = t / 60 % 60 | 0, sec = String(t % 60).padStart(2, '0');
   return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`; };
 
-// A day's dailies: { date, levels: 3 × ({ givens, solution, diff, values: 81 digits typed, elapsed: ms, solvedAt: ms | null } | null) },
+// A day's dailies: { date, levels: 3 or 4 (levelsOn) × ({ givens, solution, diff, values: 81 digits typed, elapsed: ms, solvedAt: ms | null } | null) },
 // kept per date (sudokuDays), so an older day's goes on where it was left. days: the day being played
 // (set by openDaily / loadSaved only: the menu and the tiles read with readDay); daily: one of its levels.
 // ponytail: every day ever played stays (~1.5 KB a level); prune past the menu's strip if storage ever minds.
@@ -1433,7 +1446,7 @@ function dayStore() {
   try { const old = JSON.parse(localStorage.sudokuDaily || 'null'); if (old?.levels && !all[old.date]) all[old.date] = old.levels; } catch {}   // the one-day save before 4. 11.
   return all;
 }
-const readDay = (date = dayKey()) => ({ date, levels: dayStore()[date] || [null, null, null] });
+const readDay = (date = dayKey()) => { const was = dayStore()[date]; return { date, levels: Array.from({ length: levelsOn(date) }, (_, l) => was?.[l] ?? null) }; };
 const loadDays = () => readDay();   // today's
 const saveDaily = () => { const all = dayStore(); all[days.date] = days.levels; try { localStorage.sudokuDays = JSON.stringify(all); localStorage.removeItem('sudokuDaily'); } catch {} };
 const dailyDone = () => { try { return JSON.parse(localStorage.sudokuDailyDone || '{}'); } catch { return {}; } };   // "date/level" → { ms }: on the day
@@ -1612,11 +1625,11 @@ $('shareBtn').onclick = async () => {
 // in the history: go on with it; else a new game. The address loses ?s, so a reload goes on, not over.
 // Today's daily: its card (made from the date here too, like every daily). Another day's: a game.
 function openShared() {
-  const q = new URLSearchParams(location.search), s = q.get('s'), d = /^(\d{4}-\d\d-\d\d)\.([0-2])$/.exec(q.get('d'));
+  const q = new URLSearchParams(location.search), s = q.get('s'), d = /^(\d{4}-\d\d-\d\d)\.([0-3])$/.exec(q.get('d'));
   if (s === null) return false;
   history.replaceState(null, '', location.pathname);
-  if (d?.[1] === dayKey()) { home('sud'); openDaily(+d[2]); return true; }
-  const g = /^[0-9a-z]{1,60}$/.test(s) && [...[...s].reduce((n, c) => n * 36n + BigInt(parseInt(c, 36)), 0n).toString().padStart(81, '0')].map(Number);
+  if (d?.[1] === dayKey() && d[2] < levelsOn()) { home('sud'); openDaily(+d[2]); return true; }
+  const g = /^[0-9a-z]{1,60}$/.test(s) && digits81(s);
   const sols = g && g.length === 81 && g.filter(Boolean).length >= 17 ? solve(g) : [];
   if (sols.length !== 1) { home('sud'); say('Ovaj link ne vodi na ispravan sudoku.', Infinity); return true; }
   const vs = q.get('vs');
@@ -1642,13 +1655,13 @@ function dailySolved() {
     late[`${days.date}/${task.level}`] = { ms: daily.elapsed };
     try { localStorage.sudokuDailyLate = JSON.stringify(late); } catch {}
     lbNow = null;
-    lbLate(days.date, task.level, daily.elapsed);
+    lbLate(days.date, sudBoard(task.level), daily.elapsed);
     return `Riješeno za ${clock(daily.elapsed)} · naknadno, samo tvoj rezultat`;
   }
   const done = dailyDone();
   done[`${days.date}/${task.level}`] = { ms: daily.elapsed };
   try { localStorage.sudokuDailyDone = JSON.stringify(done); } catch {}
-  lbNow = { day: days.date, level: task.level, ms: daily.elapsed };
+  lbNow = { day: days.date, level: sudBoard(task.level), ms: daily.elapsed };
   if (lbName()) lbQueue(lbNow.day, lbNow.level, lbNow.ms);
   lbShow(lbNow.day, lbNow.level, lbNow.ms);
   const same = Object.entries(done).filter(([k]) => k.endsWith('/' + task.level)).map(([, r]) => r.ms), best = Math.min(...same);

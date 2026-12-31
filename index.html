@@ -387,6 +387,7 @@ function paintTheme(theme, when) {
     <button><span data-stairs="0"></span>Lagano</button>
     <button><span data-stairs="1"></span>Srednje</button>
     <button><span data-stairs="2"></span>Teško</button>
+    <button hidden><span data-stairs="3"></span>Vrlo teško</button>
   </div>
   <div id="ranks"><small id="ranksCount"></small><ol id="ranksList" class="lblist"></ol></div>
   <div id="week">
@@ -518,7 +519,7 @@ function paintTheme(theme, when) {
   <header class="bar"><button id="stBack"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Igre</button></header>
   <div class="sx-wrap">
     <div class="sx-who"><span class="dav" id="stAv"></span><span><h1 id="stName"></h1><small id="stTime"></small></span></div>
-    <div id="stPills" class="sx-pills" role="group" aria-label="Razina"><button>Lagano</button><button>Srednje</button><button>Teško</button></div>
+    <div id="stPills" class="sx-pills" role="group" aria-label="Razina"><button>Lagano</button><button>Srednje</button><button>Teško</button><button>Vrlo teško</button></div>
     <div id="stBody" class="sx-cols">
       <div class="sx-col">
         <div id="stCards" class="sx-cards"></div>
@@ -535,6 +536,7 @@ function paintTheme(theme, when) {
 <script src="vendor/tf.min.js"></script>   <!-- TensorFlow.js 4.22.0 -->
 <script src="app.js"></script>
 <script src="layouts.js"></script>   <!-- the dailies' givens cells, for the menu (pool.js) -->
+<script src="extreme.js"></script>   <!-- the Vrlo teško dailies -->
 <script src="drills.js"></script>   <!-- sudokus for "Vježbaj tehnike" (pool.js) -->
 <script src="sudoku.js"></script>
 <script src="scan.js"></script>

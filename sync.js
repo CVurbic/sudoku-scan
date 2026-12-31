@@ -50,10 +50,10 @@ function syncKey(k, a, b, ta = 0, tb = 0) {
     for (const e of [...x, ...y]) { const o = m.get(e.key); if (!o || (e.last || 0) > (o.last || 0)) m.set(e.key, e); }
     return JSON.stringify([...m.values()].sort((p, q) => (q.last || 0) - (p.last || 0) || (p.key < q.key ? -1 : 1)).slice(0, 100));   // sudoku.js HISTORY_MAX
   }
-  if (k === 'sudokuDays') {   // date → [3 × level board or null]
+  if (k === 'sudokuDays') {   // date → [3 or 4 × level board or null]
     if (!x || !y) return x ? a : b;
     const m = { ...y, ...x };
-    for (const d in y) if (d in x) m[d] = [0, 1, 2].map(i => syncBoard(x[d]?.[i], y[d]?.[i]));
+    for (const d in y) if (d in x) m[d] = Array.from({ length: Math.max(3, x[d]?.length || 0, y[d]?.length || 0) }, (_, i) => syncBoard(x[d]?.[i], y[d]?.[i]));
     return sorted(m);
   }
   if (SYNC_BOARD.includes(k)) return syncBoard(x, y) === y ? b : a;

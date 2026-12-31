@@ -30,7 +30,7 @@ const D_ART = {
 // open: the daily at a level; again: Nova igra (levels: it asks which one first).
 const oneToday = key => { const g = tLoad(key); return g?.date === dayKey() ? g : null; };
 const HOME = [
-  { g: 'sud', n: 'Sudoku', board: [0, 1, 2], today: () => readDay().levels, open: l => openDaily(l, dayOn), again: (l, b) => newRandom(l, b), levels: true },
+  { g: 'sud', n: 'Sudoku', get board() { return [0, 1, 2, 3].slice(0, levelsOn()).map(sudBoard); }, today: () => readDay().levels, open: l => openDaily(l, dayOn), again: (l, b) => newRandom(l, b), levels: true },
   { g: 'din', n: 'Dinango', board: T_BOARD, today: tToday, open: openTango, again: tangoGame, levels: true },
   { g: 'nit', n: 'Nit', board: [4], today: () => [oneToday('nitDaily')], open: () => openNit(), again: nitGame },
   { g: 'min', n: 'Minolovac', board: M_BOARD, today: mToday, open: openMino, again: minoGame, levels: true },
@@ -96,6 +96,7 @@ function drawHome() {
     rest ? `Nove igre za ${min >= 60 ? `${min / 60 | 0} h ` : ''}${min % 60} min` : el('b', '', today ? `Riješeno ${n} od ${all}` : 'Raniji dan'));
   $('dayLate').hidden = today;
   $('hcards').classList.toggle('solo', G.board.length === 1);
+  $('hcards').classList.toggle('four', homeSt.length === 4);
   $('homeDays').replaceChildren(...homeSt.map((s, l) => homeCard(G, l, s, saved[l], day)));
   $('menuDots').replaceChildren(...G.board.length === 1 ? [] : homeSt.map((s, l) => {
     const b = Object.assign(el('button', s.done ? 'done' : ''), { ariaLabel: DAILY[l][0], onclick: () => toCard(l) });
@@ -124,7 +125,7 @@ function homeCard(G, l, s, saved, day) {
   if (!solo) c.dataset.l = l;
   pickB.ariaLabel = `${name}, ${s.done ? `riješeno za ${lvClock(G.board[l], s.ms)}` : s.going ? `u tijeku, ${clock(s.going)}` : 'novo'}`;
   pickB.onclick = () => l !== cardLvl ? toCard(l) : openCard();
-  nm.append(el('b', '', name));
+  nm.append(el('b', '', name), el('span', 'say'));   // say: the stamp's line in words, where four cards are small (style.css)
   if (s.done && !['pas', 'mj'].includes(G.g)) {   // their end has nothing to look at
     const b = Object.assign(el('button', 'sol', 'Rješenje'), { onclick: () => { toCard(l, true); openCard(); } });
     b.ariaLabel = `Rješenje, ${name.toLowerCase()}`;
@@ -187,11 +188,11 @@ addEventListener('keydown', e => {
 const dayRows = {};   // "day/board" → [{ name, ms }] by time; null: did not load. Kept, so a revisit shows at once
 let rowsAsk = 0;
 async function homeRows() {
-  const G = homeGame(), day = homeDay(G), ask = ++rowsAsk, key = b => `${day}/${b}`;
+  const G = homeGame(), day = homeDay(G), boards = homeSt.map((_, l) => G.board[l]), ask = ++rowsAsk, key = b => `${day}/${b}`;
   drawStamps();
   await lbFlush();
-  const rows = await Promise.all(G.board.map(b => lb(`select=name,ms&day=eq.${day}&level=eq.${b}&order=ms,created_at&limit=1000`).then(r => r.ok ? r.json() : Promise.reject()))).catch(() => null);
-  G.board.forEach((b, l) => dayRows[key(b)] = rows ? rows[l] : dayRows[key(b)] ?? null);
+  const rows = await Promise.all(boards.map(b => lb(`select=name,ms&day=eq.${day}&level=eq.${b}&order=ms,created_at&limit=1000`).then(r => r.ok ? r.json() : Promise.reject()))).catch(() => null);
+  boards.forEach((b, l) => dayRows[key(b)] = rows ? rows[l] : dayRows[key(b)] ?? null);
   if (ask !== rowsAsk || view !== 'games') return;   // another game was chosen meanwhile
   drawStamps();
   drawRank();
@@ -251,6 +252,7 @@ function drawStamps() {
       if (b && !s.late && was !== b.place) { Object.assign(st.dataset, { key, place: b.place, ...was && { was } }); if (was) num.textContent = was + '.'; else st.classList.add('wait'); }
     }
     st.append(num, sub);
+    card.querySelector('.say').textContent = s.going ? 'U tijeku' : sub.textContent;
     card.querySelector('.pic').append(st);
   });
 }
@@ -291,17 +293,17 @@ $('hstrip').prepend(...HOME.map(G => {
   };
   return b;
 }));
-// Dnevni's calendar: a tick for a day with all three solved, else a dot a level (solved, solved later, begun).
+// Dnevni's calendar: a tick for a day with all its levels solved, else a dot a level (solved, solved later, begun).
 function drawCal() {
   const today = dayKey(), [y, m] = (calMonth ?? dayOn).split('-').map(Number), month = `${y}-${String(m).padStart(2, '0')}`;
   const first = new Date(y, m - 1, 1), pad = (first.getDay() + 6) % 7, len = new Date(y, m, 0).getDate();
   const done = dailyDone(), late = dailyLate(), all = dayStore(), blank = n => '<span class="e"></span>'.repeat(n);
   const cells = Array.from({ length: len }, (_, i) => {
     const d = new Date(y, m - 1, i + 1), date = dayKey(d);
-    const r = [0, 1, 2].map(l => done[`${date}/${l}`] ? 'f' : late[`${date}/${l}`] ? 'l' : all[date]?.[l]?.elapsed && !all[date][l].solvedAt ? 's' : '');
+    const r = [0, 1, 2, 3].slice(0, levelsOn(date)).map(l => done[`${date}/${l}`] ? 'f' : late[`${date}/${l}`] ? 'l' : all[date]?.[l]?.elapsed && !all[date][l].solvedAt ? 's' : '');
     const n = r.filter(x => x === 'f' || x === 'l').length;
-    const marks = n === 3 ? '✓' : r.some(x => x) ? r.map(x => `<i class="${x}"></i>`).join('') : '';
-    return `<button class="day${n === 3 ? ' full' : ''}${date === today ? ' today' : ''}" data-day="${date}"${date > today || date < CAL_FROM ? ' disabled' : ''} aria-pressed="${date === dayOn}" aria-label="${d.toLocaleDateString('hr', { day: 'numeric', month: 'long' })}, riješeno ${n} od 3">${i + 1}<em aria-hidden="true">${marks}</em></button>`;
+    const marks = n === r.length ? '✓' : r.some(x => x) ? r.map(x => `<i class="${x}"></i>`).join('') : '';
+    return `<button class="day${n === r.length ? ' full' : ''}${date === today ? ' today' : ''}" data-day="${date}"${date > today || date < CAL_FROM ? ' disabled' : ''} aria-pressed="${date === dayOn}" aria-label="${d.toLocaleDateString('hr', { day: 'numeric', month: 'long' })}, riješeno ${n} od ${r.length}">${i + 1}<em aria-hidden="true">${marks}</em></button>`;
   }).join('');
   // always six weeks, so nothing under the calendar moves from month to month
   $('cal').innerHTML = `<div class="mh"><button data-m="-1" aria-label="Prethodni mjesec"${month <= CAL_FROM.slice(0, 7) ? ' disabled' : ''}>‹</button><b>${first.toLocaleDateString('hr', { month: 'long', year: 'numeric' })}</b><button data-m="1" aria-label="Sljedeći mjesec"${month >= today.slice(0, 7) ? ' disabled' : ''}>›</button></div>

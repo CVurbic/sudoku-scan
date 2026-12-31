@@ -826,7 +826,7 @@ function challengeLink() {
 }
 function friendsShow() {
   if (!friends.length) { $('friends').close(); return challengeLink(); }
-  const sent = { from_name: duelName() || 'Prijatelj', givens: task.givens.join(''), steps: recording(), level: task.level, ms: Math.round(state().elapsed) };
+  const sent = { from_name: duelName() || 'Prijatelj', givens: task.givens.join(''), steps: recording(), level: Math.min(2, task.level), ms: Math.round(state().elapsed) };
   $('frSub').textContent = `Tvoje vrijeme ${clock(sent.ms)}. Prijatelj rješava isti sudoku protiv tvoje snimke.`;
   const stats = duelStats();
   $('frList').replaceChildren(...friends.map(f => {
@@ -1036,7 +1036,7 @@ const sendSaid = {};   // queue key → what send_challenge answered
 // A game started by "Pošalji izazov" is solved: it goes to that friend by itself (kept until the server has it).
 async function challengeSend() {
   const { to_id, to_user, to_name } = task.challenge, key = (to_id || to_user) + task.givens.join('');
-  stash('sudokuSends', q => ({ ...q, [key]: { to_id, to_user, to_name, from_name: duelName() || 'Prijatelj', givens: task.givens.join(''), steps: recording(), level: task.level, ms: Math.round(state().elapsed) } }));
+  stash('sudokuSends', q => ({ ...q, [key]: { to_id, to_user, to_name, from_name: duelName() || 'Prijatelj', givens: task.givens.join(''), steps: recording(), level: Math.min(2, task.level), ms: Math.round(state().elapsed) } }));
   delete task.challenge;
   saveState();
   const line = $('solvedText').textContent;
