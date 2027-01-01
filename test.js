@@ -161,7 +161,7 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
     const c = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true }), probe = document.body.appendChild(document.createElement('i')), low = [];
     const lum = v => { probe.style.color = /easy|medium|hard|--c-/.test(v) ? `color-mix(in oklab, var(${v}) 56%, var(--text))` : `var(${v})`;   // the stamp's ink
       c.fillStyle = getComputedStyle(probe).color; c.fillRect(0, 0, 1, 1); const [r, g, b] = [...c.getImageData(0, 0, 1, 1).data].map(x => (x /= 255) <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
-    for (const [t] of THEMES) for (const w of ['dan', 'noc']) { paintTheme(t, w); for (const [a, b] of [['--text', '--ground'], ['--muted', '--ground'], ['--muted', '--surface'], ['--on-primary', '--primary'], ['--positive', '--surface'], ['--gold', '--goldbg'], ...['--easy', '--medium', '--hard', '--c-sud', '--c-din', '--c-nit', '--c-min', '--c-pas', '--c-mj'].map(c => [c, '--surface'])]) { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p), k = (x + .05) / (y + .05); if (k < 4.5) low.push(`${t} ${w} ${a} ${b} ${k.toFixed(2)}`); } }
+    for (const [t] of THEMES) for (const w of ['dan', 'noc']) { paintTheme(t, w); for (const [a, b] of [['--text', '--ground'], ['--muted', '--ground'], ['--muted', '--surface'], ['--on-primary', '--primary'], ['--positive', '--surface'], ['--gold', '--goldbg'], ['--silver', '--silverbg'], ['--bronze', '--bronzebg'], ['--gold', '--surface'], ['--silver', '--surface'], ['--bronze', '--surface'], ...['--easy', '--medium', '--hard', '--c-sud', '--c-din', '--c-nit', '--c-min', '--c-pas', '--c-mj'].map(c => [c, '--surface'])]) { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p), k = (x + .05) / (y + .05); if (k < 4.5) low.push(`${t} ${w} ${a} ${b} ${k.toFixed(2)}`); } }
     probe.remove();
     return low;
   }), [], 'theme: contrast');
@@ -544,8 +544,8 @@ const server = http.createServer((q, s) => fs.readFile(path.join(__dirname, (u =
   await page.waitForFunction(() => homeDays.querySelector('.stamp b').textContent === '7.', { timeout: 10000 });   // the times from before the game first, then the new ones
   assert.deepStrictEqual(await page.evaluate(() => [...homeDays.children].map(c => c.querySelector('.stamp').textContent.replace(/\d+:\d\d$/, 'm:ss'))), ['7.m:ss', '?1 riješilo', '?još nitko', '?još nitko'], 'stamps: place, solved by');
   const rank = l => page.evaluate(l => { toCard(l, true); return [rankTitle.textContent, rankAll.hidden || rankAll.textContent, [...rankBox.querySelectorAll('li')].map(li => li.className + ':' + li.children[0].textContent + li.children[1].textContent).join(' ')]; }, l);
-  assert.deepStrictEqual(await rank(0), ['Ljestvica, lagano', 'Svih 7', 'first:1P0 :2P1 me:7Chris'], 'home Ljestvica: on Dnevni two and you, last');
-  assert.deepStrictEqual(await rank(1), ['Ljestvica, srednje', true, 'first:1Chris'], 'home Ljestvica: the card chosen');
+  assert.deepStrictEqual(await rank(0), ['Ljestvica, lagano', 'Svih 7', 'p1st:1P0 p2nd:2P1 me:7Chris'], 'home Ljestvica: on Dnevni two and you, last');
+  assert.deepStrictEqual(await rank(1), ['Ljestvica, srednje', true, 'p1st:1Chris'], 'home Ljestvica: the card chosen');
   assert.deepStrictEqual([await rank(2), await page.evaluate(() => rankBox.textContent)], [['Ljestvica, teško', true, ''], 'Još nitko nije riješio. Budi prvi.'], 'home Ljestvica: nobody yet');
   assert.strictEqual(await page.evaluate(() => { toCard(0, true); return JSON.parse(localStorage.sudokuStamps)[`${dayKey()}/0`]; }), 7, 'stamps: seen once');
   // Ljestvica: the strip's day, one level: the top + you (marked where your own record says so),

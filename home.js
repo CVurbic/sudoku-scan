@@ -230,11 +230,12 @@ function drawRank() {
   const me = b.list.find(r => r.me);
   if (me && !show.includes(me)) show = [...show.slice(0, -1), me];
   const ol = el('ol', '');
-  ol.append(...show.map(r => { const li = el('li', [r.me && 'me', !r.late && r.place === 1 && 'first'].filter(Boolean).join(' ')); li.append(el('span', '', r.late ? `(${r.place})` : r.place), el('b', '', r.name), el('span', '', lvClock(G.board[l], r.ms))); return li; }));
+  ol.append(...show.map(r => { const li = el('li', [r.me && 'me', !r.late && PODIUM[r.place]].filter(Boolean).join(' ')); li.append(el('span', '', r.late ? `(${r.place})` : r.place), el('b', '', r.name), el('span', '', lvClock(G.board[l], r.ms))); return li; }));
   box.replaceChildren(ol);
 }
 $('ranksBtn').onclick = $('rankAll').onclick = () => { rankLvl = cardLvl; go('lead'); };
 
+const PODIUM = { 1: 'p1st', 2: 'p2nd', 3: 'p3rd' };   // gold, silver, bronze (style.css)
 // The stamp on a card's board. A new result, or a place changed since you last saw it, lands once (stampPlay).
 function drawStamps() {
   const G = homeGame(), day = homeDay(G), seen = stampSeen();
@@ -248,7 +249,7 @@ function drawStamps() {
     } else {
       num.textContent = b ? placeText({ place: b.place, late: s.late }) : '✓';
       sub.textContent = lvClock(G.board[l], s.ms).split(' · ')[0];
-      if (s.late) st.classList.add('late'); else if (b?.place === 1) st.classList.add('p1st');
+      if (s.late) st.classList.add('late'); else if (PODIUM[b?.place]) st.classList.add(PODIUM[b.place]);
       if (b && !s.late && was !== b.place) { Object.assign(st.dataset, { key, place: b.place, ...was && { was } }); if (was) num.textContent = was + '.'; else st.classList.add('wait'); }
     }
     st.append(num, sub);

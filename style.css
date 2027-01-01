@@ -20,7 +20,7 @@
   --unsure-bg: #ffe6a0; --unsure-ink: #5f4200;
   --easy: #2f8a4c; --medium: #c99a06; --hard: #d9681c; --expert: #c2352b;   /* difficulty bands */
   --c-sud: #1d5fbf; --c-din: #9a5314; --c-nit: #7a4fc4; --c-min: #b8291f; --c-pas: #1f6b3a; --c-mj: #2a7163;   /* each game's colour */
-  --gold: #7d5f00; --goldbg: #ffe9a8;   /* the first place */
+  --gold: #7d5f00; --goldbg: #ffe9a8; --silver: #4c627f; --silverbg: #dde5f0; --bronze: #8a4318; --bronzebg: #f6dac6;   /* places 1, 2, 3 */
   --board: #e4eedd; --cell: #ffffff; --given: #d3e3c8; --sign: #3d6b3f;   /* Dinango: the field, its eggs and dinos */
   --dg: #5bb662; --dg2: #3f9a4b; --dgl: #b9e3ad; --egg: #fff1d9; --egg2: #dcc093; --eye: #2a2420; --cheek: #ff8da1;
   --calendar: #c8352b;   /* the daily crossword's calendar sheet */
@@ -38,7 +38,7 @@
   --face: color-mix(in srgb, var(--surface), var(--text) 10%); --edge: color-mix(in srgb, var(--ground), #000 45%); --lit: rgb(255 255 255 / .2); --drop: rgb(0 0 0 / .5);
   --positive: #7fdc9f; --hint-bg: #1d4a30;
   --negative: #ffa198; --bad-bg: #5a2724; --beam: #40282a;
-  --unsure-bg: #55450f; --unsure-ink: #ffd66b; --gold: #ffd66b; --goldbg: #4a3b0c;
+  --unsure-bg: #55450f; --unsure-ink: #ffd66b; --gold: #ffd66b; --goldbg: #4a3b0c; --silver: #c3d6f5; --silverbg: #37445c; --bronze: #f0a674; --bronzebg: #552c14;
   --easy: #5cc47e; --medium: #e8bf3a; --hard: #f08a45; --expert: #ff7d70;
   --c-sud: #93b7f6; --c-din: #f0a35e; --c-nit: #b393f0; --c-min: #ff9b91; --c-pas: #6fcf8f; --c-mj: #6cc9b5;
   --board: #1c261c; --cell: #232822; --given: #2e3d2c; --sign: #a7d3a0; --egg2: #c9b48f;
@@ -1425,9 +1425,9 @@ body:is([data-view="games"], [data-view="past"]) { max-width: none; }
 .lc[aria-busy="true"] .pic { opacity: .35; }
 /* The stamp: your place and time, inked at a slant; dashed with "?" while there is none. Sized from the board (cqw). */
 .stamp { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; width: 62cqw; height: 62cqw; margin: auto; border: 3px solid currentColor; border-radius: 50%;
-  background: color-mix(in srgb, var(--surface) 92%, transparent); color: color-mix(in oklab, var(--c) 56%, var(--text)); line-height: 1; rotate: -11deg; }
+  background: color-mix(in srgb, var(--surface) 92%, transparent); color: var(--muted); line-height: 1; rotate: -11deg; }
 .stamp b { font-size: 21cqw; font-weight: 700; } .stamp small { margin-top: 5px; font-size: max(13px, 6cqw); font-weight: 600; } .stamp small:empty { display: none; }
-.stamp.p1st { color: var(--gold); } .stamp.late { color: var(--muted); } .stamp.wait { opacity: 0; }
+.stamp.p1st { color: var(--gold); } .stamp.p2nd { color: var(--silver); } .stamp.p3rd { color: var(--bronze); } .stamp.wait { opacity: 0; }
 .stamp.empty { border: 2px dashed color-mix(in srgb, var(--text) 45%, transparent); color: var(--muted); rotate: none; }
 #rank { display: flex; flex-direction: column; background: var(--surface); }
 .rkh { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; margin-bottom: 12px; } .rkh h2 { margin: 0; font-size: 16px; font-weight: 700; }
@@ -1435,7 +1435,8 @@ body:is([data-view="games"], [data-view="past"]) { max-width: none; }
 #rankBox ol { margin: 0 -8px; padding: 0; list-style: none; } #rankBox li > span { font-variant-numeric: tabular-nums; }
 #rankBox li { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 36px; padding: 0 8px; border-radius: 10px; }
 #rankBox li > span:first-child, .medal { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; color: var(--muted); font-size: 15px; font-weight: 700; }
-#rankBox li.first > span:first-child, .medal { background: var(--goldbg); color: var(--gold); }
+#rankBox li.p1st > span:first-child, .medal { background: var(--goldbg); color: var(--gold); }
+#rankBox li.p2nd > span:first-child { background: var(--silverbg); color: var(--silver); } #rankBox li.p3rd > span:first-child { background: var(--bronzebg); color: var(--bronze); }
 #rankBox li b { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; } #rankBox li.me { background: var(--raised); } #rankBox li.me * { font-weight: 700; }
 #rankBox li i { height: 12px; border-radius: 6px; background: var(--raised); }
 #menuDots, #ranksBtn { display: none; }
